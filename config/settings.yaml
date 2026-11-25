@@ -36,6 +36,11 @@ exchange:
   provider: frankfurter
   target_currency: CNY # 默认目标货币
   cache_ttl_seconds: 21600
+  base_url: https://api.frankfurter.dev/v2
+  stale_after_days: 3 # 汇率日期比获取日期早超过这么多天时标为过期，但仍可用
+  max_rate_age_days: 7 # 超过这么多天的汇率视为没有汇率
+  max_concurrency: 2 # 汇率提供方的在途请求上限
+  timeout_seconds: 20
 
 storage:
   type: sqlite

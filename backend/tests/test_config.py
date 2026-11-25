@@ -79,6 +79,38 @@ class TestPrecedence:
 
         assert settings.log_level == "DEBUG"
 
+    def test_exchange_defaults(self) -> None:
+        exchange = Settings().exchange
+
+        assert exchange.base_url == "https://api.frankfurter.dev/v2"
+        assert exchange.cache_ttl_seconds == 21600
+        assert exchange.stale_after_days == 3
+        assert exchange.max_rate_age_days == 7
+        assert exchange.max_concurrency == 2
+        assert exchange.timeout_seconds == 20
+
+
+class TestExchangeRules:
+    def test_stale_threshold_must_be_below_max_age(self, tmp_path: Path) -> None:
+        with pytest.raises(ConfigurationError) as excinfo:
+            load(tmp_path, "exchange:\n  stale_after_days: 7\n")
+
+        text = problems(excinfo)
+        assert "exchange" in text
+        assert "stale_after_days 必须小于 max_rate_age_days" in text
+
+    def test_base_url_must_be_https_without_query(self, tmp_path: Path) -> None:
+        with pytest.raises(ConfigurationError) as excinfo:
+            load(tmp_path, 'exchange:\n  base_url: "http://example.com/v2"\n')
+
+        assert "exchange.base_url：格式不正确" in problems(excinfo)
+
+    def test_base_url_may_include_a_path(self, tmp_path: Path) -> None:
+        settings = load(tmp_path, 'exchange:\n  base_url: "https://rates.internal/api/v2/"\n')
+
+        assert settings.exchange.base_url == "https://rates.internal/api/v2/"
+
+
 class TestFileLocation:
     def test_explicit_path_missing(self, tmp_path: Path) -> None:
         with pytest.raises(ConfigurationError) as excinfo:

@@ -18,6 +18,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 from appstore_tracker._strict_yaml import YamlDocumentError, load_yaml_mapping
@@ -71,6 +72,21 @@ class ExchangeSettings(_Section):
     provider: Literal["frankfurter"] = "frankfurter"
     target_currency: str = Field(default="CNY", pattern=r"^[A-Z]{3}$")
     cache_ttl_seconds: int = Field(default=21600, ge=1)
+    base_url: str = Field(
+        default="https://api.frankfurter.dev/v2",
+        pattern=r"^https://[^\s/?#]+(/[^\s?#]*)?$",
+    )
+    stale_after_days: int = Field(default=3, ge=0)
+    max_rate_age_days: int = Field(default=7, ge=1)
+    max_concurrency: int = Field(default=2, ge=1)
+    timeout_seconds: float = Field(default=20, gt=0)
+
+    @model_validator(mode="after")
+    def _stale_threshold_precedes_max_age(self) -> ExchangeSettings:
+        if self.stale_after_days >= self.max_rate_age_days:
+            raise ValueError("stale_after_days 必须小于 max_rate_age_days")
+        return self
+
 
 class StorageSettings(_Section):
     """数据库配置。"""

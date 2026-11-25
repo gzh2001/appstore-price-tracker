@@ -27,7 +27,7 @@ Apple 媒体服务条款禁止自动化抓取。用户在知悉后决定继续�
 ## 技术栈
 
 - Python >= 3.13，解释器由 `backend/.python-version` 钉为 3.13
-- FastAPI、Pydantic、HTTPX、PyYAML
+- FastAPI、Pydantic、HTTPX、PyYAML；页面解析用 BeautifulSoup4 + lxml
 - 包管理使用 **uv**（锁文件在 `backend/uv.lock`），不要用 pip 安装依赖
 - 测试用 pytest，静态检查用 ruff
 
@@ -57,11 +57,21 @@ openspec validate <name> --strict                          # 严格校验某个�
 
 ## 目录结构
 
-- `backend/src/appstore_tracker/` — 后端包（src 布局，可安装）
+- `backend/src/appstore_tracker/` — 后端包（src 布局，可安装）。依赖只能从上到下：`service` 依赖其余全部，
+  `parser` 与 `matching` 依赖 `pricing`；除 `exchange` 外都不做 I/O。根目录的 `__init__.py` 只有版本号
+  - `domain.py` — 共用的状态枚举（地区状态、价格状态、归并方法等）
+  - `app_identity.py` — 应用识别：解析用户输入，构造不带 slug 的请求地址
+  - `parser/` — 页面解析：`__init__.py` 是入口与结果模型，`_embedded.py` 读内嵌 JSON，`_dom.py` 是 DOM 回退
+  - `pricing.py` — 价格标准化：价格文本变成十进制金额与 ISO 4217 货币
+  - `exchange/` — 汇率：`__init__.py` 只做导出，`models.py` 是模型与提供方接口，`frankfurter.py` 是默认
+    提供方，`service.py` 负责批量获取、缓存、合并与限流
+  - `matching.py` — 商品匹配：名称标准化、地区内整理、三级归并、人工分组
+  - `service/` — 比价：`__init__.py` 只做导出，`comparison.py` 是纯计算，`pipeline.py` 是离线链路入口
   - `config.py` — 配置加载：程序默认值 < YAML < 环境变量
   - `storefronts.py` — 商店地区清单
   - `_strict_yaml.py`、`_validation.py` — 共用的严格 YAML 读取与校验错误描述
-- `backend/tests/` — 测试；`fixtures/poc/` 是 M0 留下的最小页面样例
+- `backend/tests/` — 测试；`fixtures/poc/` 是最小页面样例（Juno 覆盖清单上的 20 个地区），
+  `page_factory.py` 是改写样例的测试工具
 - `backend/scripts/poc/` — 验证脚本与样例裁剪脚本，不进入运行时代码
 - `config/` — `settings.yaml`（运行参数）、`storefronts.yaml`（地区清单）
 - `docs/poc/m0-report.md` — M0 验证报告
@@ -76,6 +86,11 @@ openspec validate <name> --strict                          # 严格校验某个�
 - 地区清单是候选名单：只有填写了 `verified_at` 的地区才能启用；“全部地区”只指已启用的地区。
 - **测试不触网**：外部 HTTP 一律用模拟传输，Apple 页面用 `backend/tests/fixtures/poc/` 的样例。
 - `apps.apple.com/robots.txt` 禁止 `/api/*`、`/v1/*`、`/includes/*`、`/WebObjects/*` 和搜索路径。
+- 金额一律用 `Decimal`，对外输出十进制字符串；只在展示时按货币的小数位舍入，排序与计算用未舍入值。
+- 解析不了的不兜底：价格解析失败、货币未定、缺汇率都保留已知的部分，未知字段为 `None`，不填成零，
+  也不按 1 换算。
+- 页面不提供商品 ID。`product_id` 只能来自已验证的来源，不得从名称、顺序或链接推断。
+- 人工分组与归并结果是不可变对象：修改分组返回版本号加一的新集合，重新归并不覆盖此前的结果。
 - 所有文档、规划工件与提交信息使用中文；代码标识符、状态枚举值与文件名保留原文。
 
 ## 变更工作流（OpenSpec）
