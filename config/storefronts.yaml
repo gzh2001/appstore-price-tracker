@@ -1,0 +1,174 @@
+# 商店地区清单。键是两位小写字母的国家或地区代码。
+#
+# 每个地区的默认货币都已用两种证据核实（2026-11-24）：该地区页面的内购价格文本，
+# 以及 iTunes Lookup 返回的 currency 字段。核实记录见 docs/poc/m0-report.md 的“地区与货币清单”。
+# 以后新增地区先作为候选列入：只有填写了 verified_at 的地区才能启用；
+# “全部地区”指所有 enabled 为 true 的地区，不代表 Apple 的全部商店。
+# 注意地区与货币不是一一对应：乌克兰用美元，港台与美澳的符号都是 “$”。
+#
+# 可选字段：
+#   languages  商店支持的语言
+#   currencies 默认货币以外的货币例外
+
+storefronts:
+  cn:
+    name_zh: 中国大陆
+    name_en: China Mainland
+    default_currency: CNY
+    locale: zh_Hans_CN
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  hk:
+    name_zh: 中国香港
+    name_en: Hong Kong
+    default_currency: HKD
+    locale: zh_Hant_HK
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  tw:
+    name_zh: 中国台湾
+    name_en: Taiwan
+    default_currency: TWD
+    locale: zh_Hant_TW
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  jp:
+    name_zh: 日本
+    name_en: Japan
+    default_currency: JPY
+    locale: ja_JP
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  kr:
+    name_zh: 韩国
+    name_en: South Korea
+    default_currency: KRW
+    locale: ko_KR
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  in:
+    name_zh: 印度
+    name_en: India
+    default_currency: INR
+    locale: en_IN
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  id:
+    name_zh: 印度尼西亚
+    name_en: Indonesia
+    default_currency: IDR
+    locale: id_ID
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  vn:
+    name_zh: 越南
+    name_en: Vietnam
+    default_currency: VND
+    locale: vi_VN
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  ph:
+    name_zh: 菲律宾
+    name_en: Philippines
+    default_currency: PHP
+    locale: en_PH
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  my:
+    name_zh: 马来西亚
+    name_en: Malaysia
+    default_currency: MYR
+    locale: ms_MY
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  th:
+    name_zh: 泰国
+    name_en: Thailand
+    default_currency: THB
+    locale: th_TH
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  pk:
+    name_zh: 巴基斯坦
+    name_en: Pakistan
+    default_currency: PKR
+    locale: en_PK
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  au:
+    name_zh: 澳大利亚
+    name_en: Australia
+    default_currency: AUD
+    locale: en_AU
+    group: asia_pacific
+    enabled: true
+    verified_at: 2026-11-24
+  us:
+    name_zh: 美国
+    name_en: United States
+    default_currency: USD
+    locale: en_US
+    group: americas
+    enabled: true
+    verified_at: 2026-11-24
+  br:
+    name_zh: 巴西
+    name_en: Brazil
+    default_currency: BRL
+    locale: pt_BR
+    group: americas
+    enabled: true
+    verified_at: 2026-11-24
+  gb:
+    name_zh: 英国
+    name_en: United Kingdom
+    default_currency: GBP
+    locale: en_GB
+    group: europe
+    enabled: true
+    verified_at: 2026-11-24
+  de:
+    name_zh: 德国
+    name_en: Germany
+    default_currency: EUR
+    locale: de_DE
+    group: europe
+    enabled: true
+    verified_at: 2026-11-24
+  tr:
+    name_zh: 土耳其
+    name_en: Türkiye
+    default_currency: TRY
+    locale: tr_TR
+    group: europe
+    enabled: true
+    verified_at: 2026-11-24
+  ru:
+    name_zh: 俄罗斯
+    name_en: Russia
+    default_currency: RUB
+    locale: ru_RU
+    group: europe
+    enabled: true
+    verified_at: 2026-11-24
+  ua:
+    name_zh: 乌克兰
+    name_en: Ukraine
+    # 乌克兰商店的标价货币是美元，不是格里夫纳：页面显示 “0,99 USD”，Lookup 也返回 USD
+    default_currency: USD
+    locale: uk_UA
+    group: europe
+    enabled: true
+    verified_at: 2026-11-24

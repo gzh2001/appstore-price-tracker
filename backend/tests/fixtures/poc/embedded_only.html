@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- 合成样例：在 juno_us 的内嵌 JSON 基础上去掉渲染后的 DOM，
+     用于验证“只有结构化数据、没有可解析 DOM”时仍能取到内购条目。 -->
+<html>
+<head><meta charset="utf-8"><title>Juno: New Origins App - App Store</title></head>
+<body>
+<div id="root"></div>
+<script type="application/json" id="serialized-server-data">{"data": [{"data": {"title": "Juno: New Origins", "canonicalURL": "https://apps.apple.com/us/app/juno-new-origins/id6475594930", "titleOfferDisplayProperties": {"hasInAppPurchases": true, "hasExternalPurchases": false, "isFree": true, "offerType": "app"}, "shelfMapping": {"information": {"items": [{"$kind": "Annotation", "title": "Seller", "summary": "Jundroo, LLC", "shouldAlwaysPresentExpanded": false, "items": []}, {"$kind": "Annotation", "title": "In-App Purchases", "summary": "Yes", "shouldAlwaysPresentExpanded": false, "items": [{"$kind": "textPair", "leadingText": "Engineer Bundle", "trailingText": "$0.99"}, {"$kind": "textPair", "leadingText": "Sandbox Bundle", "trailingText": "$2.99"}, {"$kind": "textPair", "leadingText": "Remove Ads", "trailingText": "$1.99"}, {"$kind": "textPair", "leadingText": "Career Bundle", "trailingText": "$4.99"}]}]}}}}]}</script>
+</body>
+</html>

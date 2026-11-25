@@ -1,32 +1,20 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# 项目上下文：只写读代码推断不出来的约束。需求文档自身的内容不要复制到这里。
+context: |
+  需求基线是 reference/appstore-price-tracker-requirements-v1.1.md。FR、NFR、AC、POC 的编号都指该文档中的编号，引用时用编号，不复述内容。
+  P0 被拆成 7 个变更，范围与依赖顺序见各变更的 proposal.md。
+  M0 的验证结论和它们对设计的影响见 docs/poc/m0-report.md；写规格和设计前先读它的“对后续设计的影响”一节。
+  Apple 媒体服务条款禁止自动化抓取，用户在知悉后决定继续低频抓取（需求文档 §1.2 仍写着相反的约定）。实现抓取时必须：低频；使用可识别的 User-Agent，不伪装浏览器；遇到 403、429 时停止并退避，不轮换身份或代理；不请求 robots.txt 禁止的路径（/api/*、/v1/*、/includes/*、/WebObjects/*、搜索）。
+  用户的两个决定：请求地址和来源地址不带 slug；无法自动匹配的内购由用户手动分组，该功能属于 P0。
+  测试不触网：外部 HTTP 一律用模拟传输；Apple 页面只用 backend/tests/fixtures/poc/ 下的最小样例。
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+rules:
+  tasks:
+    - 每个任务必须写“验证：”判据，说明用哪条命令、哪个测试或哪种可观察的结果确认完成；实施时逐条执行并如实记录结果。
+  proposal:
+    - 范围、依赖与验收用例按 FR、AC 编号引用需求基线，不复述其内容。
+  specs:
+    - 需求与场景用中文书写，保留 SHALL、WHEN、THEN 等结构关键字；规范性要求用 SHALL 表述，不用“应该”“可以”。
+  design:
+    - 决策要写出备选方案和不采用的原因；会改变规格、方案或任务拆分的问题必须当场向用户确认，不能留作待定问题。

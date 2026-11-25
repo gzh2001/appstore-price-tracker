@@ -1,0 +1,40 @@
+[project]
+name = "appstore-price-tracker"
+version = "0.1.0"
+description = "App Store 内购价格查询与比价平台的后端"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "httpx>=0.28",
+    "pydantic>=2",
+    "pyyaml>=6",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "ruff>=0.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/appstore_tracker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 临时文件放在仓库内被忽略的 .pytest-tmp/ 下：系统临时目录里可能存在无权访问的
+# pytest-of-<用户> 目录，会让 pytest 无法创建编号目录。
+addopts = "--basetemp=.pytest-tmp"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+extend-exclude = ["var", ".pytest-tmp"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

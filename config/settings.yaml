@@ -1,0 +1,42 @@
+# 应用配置。这里列出全部配置项及其程序默认值，按需修改。
+#
+# 优先级：程序默认值 < 本文件 < 环境变量。
+# 环境变量用 APPSTORE_ 前缀，嵌套用 __ 分隔，例如：
+#   APPSTORE_CRAWLER__GLOBAL_CONCURRENCY=8
+# 两个例外沿用部署约定：APP_CONFIG 指定本文件的路径，DATABASE_URL 覆盖 storage.database。
+# 相对路径相对于启动时的工作目录。
+
+log_level: INFO
+
+# 地区清单文件
+storefronts_path: config/storefronts.yaml
+
+crawler:
+  # 以下均为系统初始值，不是 Apple 官方配额
+  global_concurrency: 5 # 全服务 Apple 在途请求数
+  per_task_concurrency: 3 # 单任务 Apple 在途请求数
+  requests_per_second: 2 # 全服务 Apple 请求启动速率
+  max_active_tasks: 3 # 同时运行的任务数
+  max_queued_tasks: 30 # 等待任务数，不含运行中的任务
+  max_regions_per_task: 200
+  max_pending_regions: 1000 # 已接收未终态地区的全局上限
+  max_redirects: 5
+  retry_max_delay_seconds: 120
+  task_timeout_seconds: 900 # 从任务开始运行算起
+  timeout_seconds: 20 # 单次请求
+  max_retries: 3 # 不含首次请求
+  retry_backoff_seconds: 2
+  cache_ttl_seconds: 3600
+  unavailable_cache_ttl_seconds: 21600
+  unknown_cache_ttl_seconds: 0
+  max_response_bytes: 10485760
+  playwright_enabled: false
+
+exchange:
+  provider: frankfurter
+  target_currency: CNY # 默认目标货币
+  cache_ttl_seconds: 21600
+
+storage:
+  type: sqlite
+  database: data/appstore.db # 文件路径，或 sqlite:/// 形式的 URL

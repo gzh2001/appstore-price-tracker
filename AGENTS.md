@@ -1,0 +1,99 @@
+# AGENTS.md
+
+## 项目概述
+
+appstore-price-tracker（App Store 内购价格查询与比价平台）。需求基线是
+`reference/appstore-price-tracker-requirements-v1.1.md`，FR、NFR、AC、POC 的编号均指该文档。P0 拆成 7 个
+OpenSpec 变更，范围与依赖顺序见各变更的 `proposal.md`。
+
+M0 技术验证已完成，结论见 `docs/poc/m0-report.md`；写规格和设计前先读它的“对后续设计的影响”一节。
+其中最重要的几条：
+
+- 页面没有商品 ID，名称会被本地化，还有同名不同价。跨地区匹配以名称为主，用户手动分组是必需功能（P0）。
+- 页面没有货币代码。货币靠价格文本的符号加地区清单里已验证的默认货币确定；`$` 不等于美元。
+- `?l=en` 能把商品名统一为英文，但只在语言可用时生效，要读 `<html lang>` 确认。
+- 地区不可用与“应用不存在”返回同一个 404 空壳页，需要其他地区可用或 iTunes Lookup 作佐证才能判定。
+
+## 抓取约束
+
+Apple 媒体服务条款禁止自动化抓取。用户在知悉后决定继续低频抓取，风险由用户承担；需求文档 §1.2 仍写着
+相反的约定，尚未更新。实现抓取时必须遵守：
+
+- 低频；使用可识别的 User-Agent，不伪装浏览器。
+- 遇到 403、429 时停止并退避，不轮换身份或代理绕过限制。
+- 不请求 robots.txt 禁止的路径；数据只取自应用页面 HTML。
+- 请求地址和来源地址不带 slug，即 `/{地区}/app/id{AppID}`。
+
+## 技术栈
+
+- Python >= 3.13，解释器由 `backend/.python-version` 钉为 3.13
+- FastAPI、Pydantic、HTTPX、PyYAML
+- 包管理使用 **uv**（锁文件在 `backend/uv.lock`），不要用 pip 安装依赖
+- 测试用 pytest，静态检查用 ruff
+
+## 常用命令
+
+在 `backend/` 下执行：
+
+```bash
+uv sync --locked                      # 安装/同步锁定依赖
+uv add <package>                      # 添加依赖（勿用 pip）
+uv run pytest                         # 全部测试
+uv run pytest tests/test_config.py    # 运行单个测试文件
+uv run ruff check .                   # 静态检查
+```
+
+在仓库根目录执行：
+
+```bash
+uv run --project backend python -I backend/scripts/poc/poc_probe.py analyze var/poc/raw   # 汇总已抓取的页面
+openspec instructions <artifact> --change <name> --json   # 取某个工件的模板与写作指令
+openspec validate <name> --strict                          # 严格校验某个变更
+```
+
+- 测试的临时文件写在 `backend/.pytest-tmp/`（已忽略）。系统临时目录里有一个无权访问的 `pytest-of-27114`，
+  会让 pytest 默认的临时目录失效，所以不要把 `--basetemp` 改回去。
+- 读取下载内容的 Python 进程必须用隔离模式 `-I`；`var/poc/` 下的原始页面不可信，也不要入库。
+
+## 目录结构
+
+- `backend/src/appstore_tracker/` — 后端包（src 布局，可安装）
+  - `config.py` — 配置加载：程序默认值 < YAML < 环境变量
+  - `storefronts.py` — 商店地区清单
+  - `_strict_yaml.py`、`_validation.py` — 共用的严格 YAML 读取与校验错误描述
+- `backend/tests/` — 测试；`fixtures/poc/` 是 M0 留下的最小页面样例
+- `backend/scripts/poc/` — 验证脚本与样例裁剪脚本，不进入运行时代码
+- `config/` — `settings.yaml`（运行参数）、`storefronts.yaml`（地区清单）
+- `docs/poc/m0-report.md` — M0 验证报告
+- `openspec/changes/` — 7 个 P0 变更；`openspec/config.yaml` 是项目上下文
+- `var/` — 原始抓取数据等本地产物，已忽略
+
+## 架构边界与约定
+
+- 配置项只在 `backend/src/appstore_tracker/config.py` 声明。未知键、越界值都在启动时报错，不要用默认值兜底，
+  也不要绕过它另读环境变量。环境变量用 `APPSTORE_` 前缀加 `__` 分隔嵌套，例如
+  `APPSTORE_CRAWLER__GLOBAL_CONCURRENCY`。
+- 地区清单是候选名单：只有填写了 `verified_at` 的地区才能启用；“全部地区”只指已启用的地区。
+- **测试不触网**：外部 HTTP 一律用模拟传输，Apple 页面用 `backend/tests/fixtures/poc/` 的样例。
+- `apps.apple.com/robots.txt` 禁止 `/api/*`、`/v1/*`、`/includes/*`、`/WebObjects/*` 和搜索路径。
+- 所有文档、规划工件与提交信息使用中文；代码标识符、状态枚举值与文件名保留原文。
+
+## 变更工作流（OpenSpec）
+
+本仓库使用 OpenSpec spec-driven 工作流，项目上下文见 `openspec/config.yaml`。进行功能变更时优先使用对应的
+openspec 技能（位于 `.agents/skills/` 与 `.claude/skills/`，由 openspec CLI 安装、两处内容相同，已被 git 忽略）：
+
+- 探索需求 / 梳理思路 → `openspec-explore`
+- 补全或修订规划工件 → `openspec-propose`、`openspec-update-change`
+- 实现变更任务 → `openspec-apply-change`
+- 完成归档 → `openspec-archive-change`
+
+任务必须带“验证：”判据；只有判据确实满足才把任务勾掉。不要在未走提案流程的情况下直接手改 `openspec/specs/`
+下的主规格。
+
+## 环境注意事项
+
+- 平台：Windows（Git Bash shell）；路径和命令需兼容 Win32
+- 出站 HTTP 经环境变量指定的本机代理（出口在美国），HTTPX 默认会读取它
+- Git：当前分支 `dev`，另有 `master`；没有 `main` 分支，也未配置远程
+- PyCharm 工程的内容根是 `backend/`，解释器是 `backend/.venv`
