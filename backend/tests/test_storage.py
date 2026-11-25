@@ -1,0 +1,318 @@
+"""数据库运行参数、金额类型、完整性约束、不可变约束与缓存引用。"""
+
+import sqlite3
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from appstore_tracker.domain import REGION_TERMINAL_STATUSES
+from appstore_tracker.exchange import Rate, RateBatch
+from appstore_tracker.models import ExchangeRate, FxBatch
+from appstore_tracker.storage import decimal_text, sorted_by_amount
+from appstore_tracker.storage.amount import Amount
+from appstore_tracker.storage.repositories import ItemData, Repositories, SnapshotData
+from db_factory import APP, NOW, PARSER_VERSION, TODAY, URL, catalog, go, seed
+
+
+def sample_batch(**changes: object) -> RateBatch:
+    quotes = {"JPY": Rate("JPY", Decimal("20"), TODAY)}
+    return RateBatch("test", "CNY", NOW, rates=quotes, **changes)  # type: ignore[arg-type]
+
+
+def snapshot(**fields: object) -> SnapshotData:
+    base = {
+        "position": 0,
+        "local_name": "Remove Ads",
+        "raw_price": "$1.99",
+        "parse_status": "OK",
+        "parser_version": PARSER_VERSION,
+        "collected_at": NOW,
+        "amount": Decimal("1.99"),
+        "currency": "USD",
+    }
+    return SnapshotData(**{**base, **fields})  # type: ignore[arg-type]
+
+
+class TestPragmas:
+    def test_connection_settings_are_applied(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            assert await db.scalar("PRAGMA foreign_keys") == 1
+            assert await db.scalar("PRAGMA journal_mode") == "wal"
+            assert await db.scalar("PRAGMA busy_timeout") == 5000
+
+        go(tmp_path, scenario)
+
+    def test_busy_timeout_is_configurable(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            assert await db.scalar("PRAGMA busy_timeout") == 1234
+
+        go(tmp_path, scenario, busy_timeout_ms=1234)
+
+
+def test_writes_take_the_lock_when_the_transaction_begins(tmp_path) -> None:
+    async def scenario(db) -> None:
+        async with db.transaction() as session:
+            await session.execute(text("SELECT COUNT(*) FROM apps"))  # 事务已经开始，持有写锁
+            outsider = sqlite3.connect(tmp_path / "test.db", timeout=0.2)
+            try:
+                with pytest.raises(sqlite3.OperationalError, match="locked"):
+                    outsider.execute("BEGIN IMMEDIATE")
+            finally:
+                outsider.close()
+
+    go(tmp_path, scenario)
+
+
+class TestAmount:
+    @pytest.mark.parametrize(
+        "value",
+        ["19.90", "0.15", "1499.99", "14000", "0.000001", "12345678901234567890.12", "-3.5"],
+    )
+    def test_round_trip_is_lossless(self, tmp_path, value: str) -> None:
+        amount = Decimal(value)
+        batch = RateBatch("test", "CNY", NOW, rates={"JPY": Rate("JPY", amount, TODAY)})
+
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            loaded = await repo.fx.load(await repo.fx.save(batch))
+
+            assert loaded.rates["JPY"].rate == amount
+            assert str(loaded.rates["JPY"].rate) == value  # 位数也不变
+
+        go(tmp_path, scenario)
+
+    def test_stored_as_plain_decimal_text(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            batch_id = await repo.fx.save(sample_batch())
+            stored = await db.scalar(
+                "SELECT rate FROM exchange_rates WHERE batch_id = :id", {"id": batch_id}
+            )
+
+            assert stored == "20"
+            assert decimal_text(Decimal("1E+2")) == "100"
+            assert decimal_text(Decimal("2.5E-3")) == "0.0025"
+
+        go(tmp_path, scenario)
+
+    def test_float_and_non_finite_values_are_rejected(self) -> None:
+        with pytest.raises(TypeError):
+            Amount().process_bind_param(0.1, None)  # type: ignore[arg-type]
+        for bad in ("NaN", "Infinity", "-Infinity"):
+            with pytest.raises(ValueError):
+                decimal_text(Decimal(bad))
+
+    def test_sorting_uses_numeric_order(self) -> None:
+        amounts = [Decimal("100"), Decimal("99.5"), Decimal("9.25")]
+
+        assert sorted(str(a) for a in amounts) == ["100", "9.25", "99.5"]  # 文本字典序
+        assert sorted_by_amount(amounts) == [Decimal("9.25"), Decimal("99.5"), Decimal(100)]
+
+    def test_datetimes_keep_the_utc_zone(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            loaded = await repo.fx.load(await repo.fx.save(sample_batch()))
+
+            assert loaded.fetched_at == NOW
+            assert loaded.fetched_at.tzinfo is not None
+
+        go(tmp_path, scenario)
+
+
+class TestConstraints:
+    def test_foreign_keys_are_enforced(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            await repo.storefronts.sync(catalog())
+            with pytest.raises(IntegrityError):  # 任务不存在
+                await repo.results.add("task_missing", "us")
+            with pytest.raises(IntegrityError):  # 地区不在清单里
+                await repo.results.add("task_missing", "zz")
+
+        go(tmp_path, scenario)
+
+    def test_one_result_per_region(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            task, _ = await seed(repo)
+            await repo.results.add(task.id, "jp")
+            with pytest.raises(IntegrityError):
+                await repo.results.add(task.id, "jp")
+
+        go(tmp_path, scenario)
+
+    def test_one_rate_per_currency(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            async with db.transaction() as session:
+                session.add(
+                    FxBatch(
+                        id="fx_1",
+                        provider="t",
+                        base_currency="CNY",
+                        fetched_at=NOW,
+                        stale=False,
+                        missing={},
+                    )
+                )
+                await session.flush()
+                session.add(
+                    ExchangeRate(
+                        id="r1",
+                        batch_id="fx_1",
+                        quote_currency="JPY",
+                        rate=Decimal(20),
+                        rate_date=TODAY,
+                        stale=False,
+                    )
+                )
+            with pytest.raises(IntegrityError):
+                async with db.transaction() as session:
+                    session.add(
+                        ExchangeRate(
+                            id="r2",
+                            batch_id="fx_1",
+                            quote_currency="JPY",
+                            rate=Decimal(21),
+                            rate_date=TODAY,
+                            stale=False,
+                        )
+                    )
+
+        go(tmp_path, scenario)
+
+    def test_apple_product_id_is_unique_only_when_present(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            await seed(repo)
+            await repo.products.upsert(
+                APP, "apple:coin", canonical_name="Coin", apple_product_id="coin"
+            )
+            with pytest.raises(IntegrityError):
+                await repo.products.upsert(
+                    APP, "name:coin", canonical_name="Coin", apple_product_id="coin"
+                )
+            # 都没有商品 ID 的商品不受限制
+            await repo.products.upsert(APP, "name:first", canonical_name="First")
+            await repo.products.upsert(APP, "name:second", canonical_name="Second")
+
+            assert len(await repo.products.list_for_app(APP)) == 3
+
+        go(tmp_path, scenario)
+
+
+class TestImmutable:
+    @pytest.mark.parametrize(
+        ("sql", "setup"),
+        [
+            ("UPDATE price_snapshots SET local_name = 'x'", "snapshot"),
+            ("UPDATE price_snapshots SET amount = '0'", "snapshot"),
+            ("UPDATE exchange_rates SET rate = '1'", "fx"),
+            ("UPDATE fx_batches SET provider = 'x'", "fx"),
+            ("UPDATE comparison_versions SET provisional = 1", "comparison"),
+            ("UPDATE comparison_items SET converted_price = '1'", "comparison"),
+        ],
+    )
+    def test_stored_facts_cannot_be_changed(self, tmp_path, sql: str, setup: str) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            task, result = await seed(repo)
+            if setup == "snapshot":
+                await repo.snapshots.add(result.id, [snapshot()])
+            if setup in ("fx", "comparison"):
+                batch_id = await repo.fx.save(sample_batch())
+            if setup == "comparison":
+                kept = (await repo.snapshots.add(result.id, [snapshot()]))[0]
+                await repo.comparisons.save(
+                    task.id,
+                    [ItemData(snapshot_id=kept.id, price_status="VALID")],
+                    fx_batch_id=batch_id,
+                    mapping_version=1,
+                    target_currency="CNY",
+                )
+            with pytest.raises(IntegrityError):
+                await db.execute(sql)
+
+        go(tmp_path, scenario)
+
+    def test_result_progress_can_be_updated_before_the_terminal_state(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            task, _ = await seed(repo)
+            result = await repo.results.add(task.id, "jp")
+
+            updated = await repo.results.update(result.id, status="FETCHING", attempts=1)
+
+            assert (updated.status, updated.attempts) == ("FETCHING", 1)  # type: ignore[union-attr]
+
+        go(tmp_path, scenario)
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"status": "FAILED"},
+            {"source_url": "https://example.com/"},
+            {"fetched_at": NOW + timedelta(hours=1)},
+            {"error_code": "X"},
+            {"cache_source_id": "crawl_other"},
+        ],
+    )
+    def test_terminal_result_facts_are_frozen(self, tmp_path, change: dict) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            _, result = await seed(repo)  # 美区记录一写入就是终态 SUCCESS
+            with pytest.raises(IntegrityError):
+                await repo.results.update(result.id, **change)
+
+        go(tmp_path, scenario)
+
+    def test_operational_fields_stay_maintainable(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            _, result = await seed(repo)
+            later = NOW + timedelta(hours=6)
+
+            updated = await repo.results.update(
+                result.id, next_retry_at=later, cache_expires_at=later, retryable=True
+            )
+
+            assert updated.cache_expires_at == later  # type: ignore[union-attr]
+            assert updated.status == "SUCCESS"
+
+        go(tmp_path, scenario)
+
+    @pytest.mark.parametrize("status", sorted(REGION_TERMINAL_STATUSES))
+    def test_every_terminal_status_freezes_the_facts(self, tmp_path, status) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            task, _ = await seed(repo)
+            result = await repo.results.add(task.id, "jp", status=status.value)
+            with pytest.raises(IntegrityError):
+                await repo.results.update(result.id, status="SUCCESS", source_url=URL.format("jp"))
+
+        go(tmp_path, scenario)
+
+
+class TestCacheReference:
+    def test_cache_hit_references_the_old_result_without_new_snapshots(self, tmp_path) -> None:
+        from appstore_tracker.storage.repositories import origin_id
+
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            first, source = await seed(repo)
+            await repo.snapshots.add(source.id, [snapshot()])
+            second = await repo.tasks.create(APP, requested_regions=["us"], target_currency="CNY")
+
+            copy = await repo.results.reuse_cache(second.id, "us", source, cache_expires_at=NOW)
+
+            assert copy.cache_source_id == source.id
+            assert copy.fetched_at == source.fetched_at  # 展示实际采集时间
+            assert copy.status == source.status
+            assert await repo.snapshots.count() == 1  # 没有制造新的历史价格点
+            assert origin_id(copy) == source.id
+            assert len(await repo.snapshots.for_result(origin_id(copy))) == 1
+            assert await repo.snapshots.for_result(copy.id) == []
+
+        go(tmp_path, scenario)

@@ -108,7 +108,10 @@ class ManualGroup:
 
 @dataclass(frozen=True)
 class GroupSet:
-    """同一应用的人工分组集合。不可变，每次操作返回版本号加一的新集合。"""
+    """同一应用的人工分组集合。不可变，每次操作返回版本号加一的新集合。
+
+    分组按标识升序排列，所以保存后重新读取的集合与保存前相等。
+    """
 
     version: int = 0
     groups: tuple[ManualGroup, ...] = ()
@@ -141,7 +144,7 @@ def create_group(
     _ensure_free(groups, keys)
     group_id = _fresh_id(groups, new_id)
     group = ManualGroup(group_id, keys, label=label or None)
-    return replace(groups, version=groups.version + 1, groups=(*groups.groups, group)), group
+    return _rebuilt(groups, (*groups.groups, group)), group
 
 
 def attach_to_product(
@@ -157,7 +160,7 @@ def attach_to_product(
     keys = _dedupe(members)
     _ensure_free(groups, keys)
     group = ManualGroup(_fresh_id(groups, new_id), keys, target=target)
-    return replace(groups, version=groups.version + 1, groups=(*groups.groups, group)), group
+    return _rebuilt(groups, (*groups.groups, group)), group
 
 
 def add_members(groups: GroupSet, group_id: str, members: Iterable[MemberKey]) -> GroupSet:
@@ -180,6 +183,15 @@ def remove_group(groups: GroupSet, group_id: str) -> GroupSet:
         groups,
         version=groups.version + 1,
         groups=tuple(group for group in groups.groups if group.group_id != group_id),
+    )
+
+
+def _rebuilt(groups: GroupSet, members: Iterable[ManualGroup]) -> GroupSet:
+    """加入新分组后的集合：版本号加一，分组按标识升序。"""
+    return replace(
+        groups,
+        version=groups.version + 1,
+        groups=tuple(sorted(members, key=lambda group: group.group_id)),
     )
 
 

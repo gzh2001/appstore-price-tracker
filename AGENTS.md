@@ -28,6 +28,7 @@ Apple 媒体服务条款禁止自动化抓取。用户在知悉后决定继续�
 
 - Python >= 3.13，解释器由 `backend/.python-version` 钉为 3.13
 - FastAPI、Pydantic、HTTPX、PyYAML；页面解析用 BeautifulSoup4 + lxml
+- 数据库是 SQLite：SQLAlchemy 2（异步，aiosqlite）做数据访问，Alembic 管迁移
 - 包管理使用 **uv**（锁文件在 `backend/uv.lock`），不要用 pip 安装依赖
 - 测试用 pytest，静态检查用 ruff
 
@@ -41,6 +42,8 @@ uv add <package>                      # 添加依赖（勿用 pip）
 uv run pytest                         # 全部测试
 uv run pytest tests/test_config.py    # 运行单个测试文件
 uv run ruff check .                   # 静态检查
+uv run alembic heads                  # 列出迁移版本
+uv run alembic -x database=sqlite:///data/appstore.db upgrade head   # 手工迁移某个库
 ```
 
 在仓库根目录执行：
@@ -58,7 +61,8 @@ openspec validate <name> --strict                          # 严格校验某个�
 ## 目录结构
 
 - `backend/src/appstore_tracker/` — 后端包（src 布局，可安装）。依赖只能从上到下：`service` 依赖其余全部，
-  `parser` 与 `matching` 依赖 `pricing`；除 `exchange` 外都不做 I/O。根目录的 `__init__.py` 只有版本号
+  `parser` 与 `matching` 依赖 `pricing`，`storage` 依赖前面各层的数据类型；做 I/O 的只有 `exchange` 和
+  `storage`。根目录的 `__init__.py` 只有版本号
   - `domain.py` — 共用的状态枚举（地区状态、价格状态、归并方法等）
   - `app_identity.py` — 应用识别：解析用户输入，构造不带 slug 的请求地址
   - `parser/` — 页面解析：`__init__.py` 是入口与结果模型，`_embedded.py` 读内嵌 JSON，`_dom.py` 是 DOM 回退
@@ -67,11 +71,17 @@ openspec validate <name> --strict                          # 严格校验某个�
     提供方，`service.py` 负责批量获取、缓存、合并与限流
   - `matching.py` — 商品匹配：名称标准化、地区内整理、三级归并、人工分组
   - `service/` — 比价：`__init__.py` 只做导出，`comparison.py` 是纯计算，`pipeline.py` 是离线链路入口
+  - `models.py` — 11 张表的 ORM 模型（需求文档 §8）
+  - `storage/` — 持久化。`__init__.py` 只导出金额与时间的辅助函数；`amount.py` 是十进制金额与 UTC 时间
+    两个列类型；`database.py` 是异步引擎、会话工厂与 SQLite 运行参数；`migrate.py` 是迁移入口；
+    `repositories/` 里 `__init__.py` 把仓储聚在一起，`base.py` 是主键与时间的小工具，`catalog.py` 管应用、
+    地区快照、商品与人工分组，`tasks.py` 管任务、采集记录与价格快照，`history.py` 管汇率批次与比价版本
   - `config.py` — 配置加载：程序默认值 < YAML < 环境变量
   - `storefronts.py` — 商店地区清单
   - `_strict_yaml.py`、`_validation.py` — 共用的严格 YAML 读取与校验错误描述
+- `backend/migrations/`、`backend/alembic.ini` — Alembic 迁移脚本与配置；启动时自动升级到最新版本
 - `backend/tests/` — 测试；`fixtures/poc/` 是最小页面样例（Juno 覆盖清单上的 20 个地区），
-  `page_factory.py` 是改写样例的测试工具
+  `page_factory.py` 是改写样例的测试工具，`db_factory.py` 在临时目录里建库并准备基础数据
 - `backend/scripts/poc/` — 验证脚本与样例裁剪脚本，不进入运行时代码
 - `config/` — `settings.yaml`（运行参数）、`storefronts.yaml`（地区清单）
 - `docs/poc/m0-report.md` — M0 验证报告
@@ -91,6 +101,14 @@ openspec validate <name> --strict                          # 严格校验某个�
   也不按 1 换算。
 - 页面不提供商品 ID。`product_id` 只能来自已验证的来源，不得从名称、顺序或链接推断。
 - 人工分组与归并结果是不可变对象：修改分组返回版本号加一的新集合，重新归并不覆盖此前的结果。
+- 改表先改 `models.py`，再补迁移脚本；`tests/test_migrations.py` 会核对两边完全一致。`alembic.ini` 必须
+  保持纯 ASCII（Alembic 按系统区域编码读它），说明写在 `migrations/README`。
+- 原始事实不可覆盖，由数据库触发器保证：价格快照、汇率、比价版本写入后不能改，采集记录进入终态后事实
+  字段冻结。要更正就写新记录或新版本，不要去找绕过触发器的办法。
+- 仓储层的每个方法自带一个短事务。缓存命中只写一行 `crawl_results` 并用 `cache_source_id` 引用旧采集
+  记录，不复制价格快照。
+- 人工分组以 `product_aliases` 表为唯一事实来源；地区清单以 `config/storefronts.yaml` 为事实来源，表里只是
+  启动时同步的快照。
 - 所有文档、规划工件与提交信息使用中文；代码标识符、状态枚举值与文件名保留原文。
 
 ## 变更工作流（OpenSpec）
