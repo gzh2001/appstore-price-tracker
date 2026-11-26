@@ -30,7 +30,7 @@ FR-17 和 FR-18 是本项目风险最高的部分：所有任务共享 5 个在�
 
 ## Impact
 
-- 负责 `backend/src/appstore_tracker/crawler/` 和 `service/` 中的任务执行服务，不含 HTTP 层；新增依赖 Tenacity、aiolimiter（需求文档 §4.1）；服务启动流程接入执行器与重启恢复。
+- 负责 `backend/src/appstore_tracker/crawler/` 和 `service/` 中的任务执行服务，不含 HTTP 层；不新增依赖，限速、退避与重试用标准库 asyncio 实现（需求文档 §4.1 列出的 Tenacity、aiolimiter 不采用，理由见设计 D2）；服务启动流程接入执行器与重启恢复。
 - 前置变更为 [add-persistence](../add-persistence/proposal.md)，须先归档。合规说明：Apple 媒体服务条款禁止自动化抓取，用户在知悉后决定继续低频抓取（见 docs/poc/m0-report.md 的 POC-06）；实现时遵守该节列出的约束。不可用判定规则见同一报告的 POC-07。
 - 验收对应 AC-03、11～13、16、17、21、25、27～34、36、37。Apple 传输层全程用模拟，时钟与休眠可注入，测试不触网。
-- 待定：`NO_IAP` 与 `PRODUCT_UNAVAILABLE` 的证据来源取决于验证结论；公开页面给不出证据时，P0 中没有任何路径会产生这两个状态，仅保留枚举值。
+- 待定：`PRODUCT_UNAVAILABLE` 的证据来源取决于验证结论；公开页面给不出“某商品在该地区不可购买”的证据，P0 中没有任何路径会产生这个状态，仅保留枚举值。`NO_IAP` 只在页面明确写出没有内购时产生（例如验证样例里的维基百科）。

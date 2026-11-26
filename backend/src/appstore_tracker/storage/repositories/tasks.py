@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from appstore_tracker.domain import REGION_PAGE_STATUSES, MatchStatus, RegionStatus
@@ -19,6 +19,8 @@ from appstore_tracker.storage.database import Database
 from appstore_tracker.storage.repositories.base import new_id, utcnow
 
 PAGE_STATUSES = [status.value for status in REGION_PAGE_STATUSES]
+MATCH_PENDING = "PENDING"
+"""价格快照刚写入、还没匹配时的状态；任务收尾时回填成 `MATCHED` 或 `UNMATCHED`。"""
 
 
 class TaskRepository:
@@ -79,6 +81,25 @@ class TaskRepository:
                 setattr(task, field, value)
             await session.flush()
             return task
+
+    async def transition(
+        self, task_id: str, status: str, *, expected: Sequence[str], **changes: Any
+    ) -> str | None:
+        """把任务从 ``expected`` 里的某个状态改成 ``status``，返回它原来的状态。
+
+        当前状态不在 ``expected`` 里时什么都不改，返回 ``None``。读取与写入在同一个写事务里完成，
+        所以并发的两次状态变化不会互相覆盖，例如取消与任务刚好结束。
+        """
+        async with self._database.transaction() as session:
+            task = await session.get(CrawlTask, task_id)
+            if task is None or task.status not in expected:
+                return None
+            previous = task.status
+            task.status = status
+            for field, value in changes.items():
+                setattr(task, field, value)
+            await session.flush()
+            return previous
 
     async def list(
         self,
@@ -159,6 +180,8 @@ class ResultRepository:
             http_status=source.http_status,
             fetched_at=source.fetched_at,  # 展示实际采集时间，不写成现在
             cache_source_id=source.id,
+            availability_reason=source.availability_reason,
+            evidence_type=source.evidence_type,
             language=source.language,
             parser_version=source.parser_version,
             cache_expires_at=cache_expires_at,
@@ -167,6 +190,28 @@ class ResultRepository:
             session.add(copy)
             await session.flush()
             return copy
+
+    async def attach_cache(
+        self, result_id: str, source: CrawlResult, *, cache_expires_at: datetime | None = None
+    ) -> CrawlResult | None:
+        """缓存命中：把本任务已有的地区记录改成引用旧的采集记录，不复制价格快照。"""
+        async with self._database.transaction() as session:
+            result = await session.get(CrawlResult, result_id)
+            if result is None:
+                return None
+            result.cache_source_id = source.id
+            result.status = source.status
+            result.source_url = source.source_url
+            result.final_url = source.final_url
+            result.http_status = source.http_status
+            result.fetched_at = source.fetched_at  # 展示实际采集时间，不写成现在
+            result.availability_reason = source.availability_reason
+            result.evidence_type = source.evidence_type
+            result.language = source.language
+            result.parser_version = source.parser_version
+            result.cache_expires_at = cache_expires_at
+            await session.flush()
+            return result
 
     async def find_cached(
         self,
@@ -223,6 +268,19 @@ class ResultRepository:
             )
             return await session.scalar(statement)
 
+    async def regions_with_pages(self, app_id: str, *, statuses: Sequence[str]) -> list[str]:
+        """这个应用在 ``statuses`` 里有采集记录的地区，按最近一次采集从新到旧。"""
+        async with self._database.session() as session:
+            latest = func.max(CrawlResult.fetched_at)
+            statement = (
+                select(CrawlResult.country_code, latest)
+                .join(CrawlTask, CrawlTask.id == CrawlResult.task_id)
+                .where(CrawlTask.app_id == app_id, CrawlResult.status.in_(statuses))
+                .group_by(CrawlResult.country_code)
+                .order_by(latest.desc(), CrawlResult.country_code)
+            )
+            return [code for code, _ in (await session.execute(statement)).all()]
+
 
 def origin_id(result: CrawlResult) -> str:
     """采集记录的原始来源：缓存副本沿 ``cache_source_id`` 找到最初的那条。"""
@@ -244,7 +302,7 @@ class SnapshotData:
     repeat_count: int = 1
     product_id: str | None = None
     apple_product_id: str | None = None
-    match_status: str = MatchStatus.UNMATCHED.value
+    match_status: str = MATCH_PENDING
     unmatched_reason: str | None = None
 
     @classmethod
@@ -327,6 +385,28 @@ class SnapshotRepository:
     async def get(self, snapshot_id: str) -> PriceSnapshot | None:
         async with self._database.session() as session:
             return await session.get(PriceSnapshot, snapshot_id)
+
+    async def record_first_match(
+        self, conclusions: Mapping[str, tuple[str | None, str | None]]
+    ) -> int:
+        """回填首次匹配的结论：快照标识 → (商品标识或 None, 未匹配原因或 None)。
+
+        只对还没匹配过的快照生效，返回回填的条数；已经回填过的快照原样保留。
+        """
+        filled = 0
+        async with self._database.transaction() as session:
+            for snapshot_id, (product_id, reason) in conclusions.items():
+                snapshot = await session.get(PriceSnapshot, snapshot_id)
+                if snapshot is None or snapshot.match_status != MATCH_PENDING:
+                    continue
+                snapshot.product_id = product_id
+                snapshot.unmatched_reason = reason
+                snapshot.match_status = (
+                    MatchStatus.MATCHED.value if product_id else MatchStatus.UNMATCHED.value
+                )
+                filled += 1
+            await session.flush()
+        return filled
 
     async def history(
         self,

@@ -12,7 +12,11 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Any
 
-from appstore_tracker.domain import REGION_PAGE_STATUSES, PageParseStatus, RegionStatus
+from appstore_tracker.domain import (
+    REGION_PAGE_STATUSES,
+    REGION_STATUS_FOR_PAGE,
+    RegionStatus,
+)
 from appstore_tracker.exchange import RateBatch
 from appstore_tracker.matching import (
     GroupSet,
@@ -25,15 +29,6 @@ from appstore_tracker.matching import (
 from appstore_tracker.parser import PageParseResult, parse_page
 from appstore_tracker.service.comparison import ProductComparison, RegionSnapshot, compare_app
 from appstore_tracker.storefronts import StorefrontCatalog
-
-# 页面解析结果对应的地区状态。抓取失败、可用性不明等状态由抓取方给出，不从页面推断。
-REGION_STATUS_FOR_PAGE = {
-    PageParseStatus.OK: RegionStatus.SUCCESS,
-    PageParseStatus.PARTIAL_PARSE: RegionStatus.PARTIAL_PARSE,
-    PageParseStatus.NO_IAP: RegionStatus.NO_IAP,
-    PageParseStatus.NOT_LISTED: RegionStatus.NOT_LISTED,
-    PageParseStatus.STRUCTURE_CHANGED: RegionStatus.PARSE_ERROR,
-}
 
 
 @dataclass(frozen=True)

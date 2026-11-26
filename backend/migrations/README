@@ -13,4 +13,6 @@
 - 改表先改 `src/appstore_tracker/models.py`，再新增迁移脚本。`tests/test_migrations.py`
   会核对迁移建出来的结构与模型完全一致。
 - 原始事实的不可覆盖由触发器保证（`0001_initial.py`），改表时要一并维护触发器。
+  价格快照的触发器在 `0003_snapshot_first_match.py` 里换成“只允许回填一次首次匹配结论”：
+  快照写入时还没有匹配，任务收尾时把 `match_status` 从 `PENDING` 改成最终结论，其余事实字段仍然不能动。
 - 版本号用 `0001_`、`0002_` 这样的前缀，便于按顺序阅读。

@@ -54,6 +54,16 @@ class PageParseStatus(StrEnum):
     STRUCTURE_CHANGED = "STRUCTURE_CHANGED"
 
 
+REGION_STATUS_FOR_PAGE = {
+    PageParseStatus.OK: RegionStatus.SUCCESS,
+    PageParseStatus.PARTIAL_PARSE: RegionStatus.PARTIAL_PARSE,
+    PageParseStatus.NO_IAP: RegionStatus.NO_IAP,
+    PageParseStatus.NOT_LISTED: RegionStatus.NOT_LISTED,
+    PageParseStatus.STRUCTURE_CHANGED: RegionStatus.PARSE_ERROR,
+}
+"""页面解析结果对应的地区状态。抓取失败、可用性不明等状态由抓取方给出，不从页面推断。"""
+
+
 class DataSource(StrEnum):
     """内购条目取自页面的哪一层。"""
 

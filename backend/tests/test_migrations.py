@@ -18,7 +18,7 @@ from appstore_tracker.storage.migrate import (
 from db_factory import database_url
 
 TRIGGERS = {
-    "price_snapshots_immutable",
+    "price_snapshots_first_match_only",
     "exchange_rates_immutable",
     "fx_batches_immutable",
     "comparison_versions_immutable",
@@ -81,7 +81,7 @@ def test_upgrade_on_a_database_with_existing_data(tmp_path: Path) -> None:
     assert "idempotency_key" not in columns_before
     assert {"idempotency_key", "force_refresh"} <= columns_after
     assert task == ("6475594930", "SUCCEEDED", None, 0)  # 旧数据原样保留，新字段取默认值
-    assert version == ("0002_lookups",)
+    assert version == ("0003_snapshot_first_match",)
 
 
 def test_repeated_startup_changes_nothing(tmp_path: Path) -> None:

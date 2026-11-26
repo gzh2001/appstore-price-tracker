@@ -1,5 +1,6 @@
 """数据库运行参数、金额类型、完整性约束、不可变约束与缓存引用。"""
 
+import asyncio
 import sqlite3
 from datetime import timedelta
 from decimal import Decimal
@@ -62,6 +63,36 @@ def test_writes_take_the_lock_when_the_transaction_begins(tmp_path) -> None:
                     outsider.execute("BEGIN IMMEDIATE")
             finally:
                 outsider.close()
+
+    go(tmp_path, scenario)
+
+
+def test_read_only_queries_do_not_take_the_write_lock(tmp_path) -> None:
+    async def scenario(db) -> None:
+        async with db.session() as session:
+            await session.execute(text("SELECT COUNT(*) FROM apps"))  # 只读，不挡着别人写
+            outsider = sqlite3.connect(tmp_path / "test.db", timeout=0.2)
+            try:
+                outsider.execute("BEGIN IMMEDIATE")
+                outsider.rollback()
+            finally:
+                outsider.close()
+
+    go(tmp_path, scenario)
+
+
+def test_write_transactions_queue_in_the_order_they_arrive(tmp_path) -> None:
+    async def scenario(db) -> None:
+        order: list[int] = []
+
+        async def write(index: int) -> None:
+            async with db.transaction() as session:
+                order.append(index)
+                await session.execute(text("SELECT 1"))
+
+        await asyncio.gather(*(write(index) for index in range(12)))
+
+        assert order == list(range(12))
 
     go(tmp_path, scenario)
 
@@ -314,5 +345,59 @@ class TestCacheReference:
             assert origin_id(copy) == source.id
             assert len(await repo.snapshots.for_result(origin_id(copy))) == 1
             assert await repo.snapshots.for_result(copy.id) == []
+
+        go(tmp_path, scenario)
+
+
+class TestFirstMatch:
+    def test_first_match_is_filled_once(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            _, result = await seed(repo)
+            product = await repo.products.upsert(
+                APP, "name:remove ads", canonical_name="Remove Ads"
+            )
+            kept = (await repo.snapshots.add(result.id, [snapshot()]))[0]
+            assert kept.match_status == "PENDING"  # 刚写入时还没有匹配
+
+            first = await repo.snapshots.record_first_match(
+                {kept.id: (product.id, None), "snap_missing": ("prod_x", None)}
+            )
+
+            assert first == 1
+            filled = await repo.snapshots.get(kept.id)
+            assert (filled.match_status, filled.product_id) == ("MATCHED", product.id)
+            # 第二次回填不生效，快照保持第一次匹配的结论
+            assert await repo.snapshots.record_first_match({kept.id: (None, "同名不同价")}) == 0
+            assert (await repo.snapshots.get(kept.id)).match_status == "MATCHED"
+
+        go(tmp_path, scenario)
+
+    def test_unmatched_conclusion_keeps_the_reason(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            _, result = await seed(repo)
+            kept = (await repo.snapshots.add(result.id, [snapshot()]))[0]
+
+            await repo.snapshots.record_first_match({kept.id: (None, "同名不同价")})
+
+            filled = await repo.snapshots.get(kept.id)
+            assert (filled.match_status, filled.unmatched_reason) == ("UNMATCHED", "同名不同价")
+
+        go(tmp_path, scenario)
+
+    def test_facts_cannot_change_while_filling(self, tmp_path) -> None:
+        async def scenario(db) -> None:
+            repo = Repositories(db)
+            _, result = await seed(repo)
+            kept = (await repo.snapshots.add(result.id, [snapshot()]))[0]
+            with sqlite3.connect(tmp_path / "test.db") as conn:
+                with pytest.raises(sqlite3.IntegrityError, match="只允许回填一次"):
+                    conn.execute(
+                        "UPDATE price_snapshots SET match_status = 'MATCHED', "
+                        "amount = '9' WHERE id = ?",
+                        (kept.id,),
+                    )
+            assert (await repo.snapshots.get(kept.id)).amount == Decimal("1.99")
 
         go(tmp_path, scenario)
