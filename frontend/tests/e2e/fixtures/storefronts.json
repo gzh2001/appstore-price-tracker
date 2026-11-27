@@ -1,0 +1,265 @@
+{
+  "items": [
+    {
+      "country_code": "au",
+      "name_zh": "澳大利亚",
+      "name_en": "Australia",
+      "default_currency": "AUD",
+      "currency_codes": [
+        "AUD"
+      ],
+      "locale": "en_AU",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "br",
+      "name_zh": "巴西",
+      "name_en": "Brazil",
+      "default_currency": "BRL",
+      "currency_codes": [
+        "BRL"
+      ],
+      "locale": "pt_BR",
+      "enabled": true,
+      "group": "americas",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "cn",
+      "name_zh": "中国大陆",
+      "name_en": "China Mainland",
+      "default_currency": "CNY",
+      "currency_codes": [
+        "CNY"
+      ],
+      "locale": "zh_Hans_CN",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "de",
+      "name_zh": "德国",
+      "name_en": "Germany",
+      "default_currency": "EUR",
+      "currency_codes": [
+        "EUR"
+      ],
+      "locale": "de_DE",
+      "enabled": true,
+      "group": "europe",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "gb",
+      "name_zh": "英国",
+      "name_en": "United Kingdom",
+      "default_currency": "GBP",
+      "currency_codes": [
+        "GBP"
+      ],
+      "locale": "en_GB",
+      "enabled": true,
+      "group": "europe",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "hk",
+      "name_zh": "中国香港",
+      "name_en": "Hong Kong",
+      "default_currency": "HKD",
+      "currency_codes": [
+        "HKD"
+      ],
+      "locale": "zh_Hant_HK",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "id",
+      "name_zh": "印度尼西亚",
+      "name_en": "Indonesia",
+      "default_currency": "IDR",
+      "currency_codes": [
+        "IDR"
+      ],
+      "locale": "id_ID",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "in",
+      "name_zh": "印度",
+      "name_en": "India",
+      "default_currency": "INR",
+      "currency_codes": [
+        "INR"
+      ],
+      "locale": "en_IN",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "jp",
+      "name_zh": "日本",
+      "name_en": "Japan",
+      "default_currency": "JPY",
+      "currency_codes": [
+        "JPY"
+      ],
+      "locale": "ja_JP",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "kr",
+      "name_zh": "韩国",
+      "name_en": "South Korea",
+      "default_currency": "KRW",
+      "currency_codes": [
+        "KRW"
+      ],
+      "locale": "ko_KR",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "my",
+      "name_zh": "马来西亚",
+      "name_en": "Malaysia",
+      "default_currency": "MYR",
+      "currency_codes": [
+        "MYR"
+      ],
+      "locale": "ms_MY",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "ph",
+      "name_zh": "菲律宾",
+      "name_en": "Philippines",
+      "default_currency": "PHP",
+      "currency_codes": [
+        "PHP"
+      ],
+      "locale": "en_PH",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "pk",
+      "name_zh": "巴基斯坦",
+      "name_en": "Pakistan",
+      "default_currency": "PKR",
+      "currency_codes": [
+        "PKR"
+      ],
+      "locale": "en_PK",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "ru",
+      "name_zh": "俄罗斯",
+      "name_en": "Russia",
+      "default_currency": "RUB",
+      "currency_codes": [
+        "RUB"
+      ],
+      "locale": "ru_RU",
+      "enabled": true,
+      "group": "europe",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "th",
+      "name_zh": "泰国",
+      "name_en": "Thailand",
+      "default_currency": "THB",
+      "currency_codes": [
+        "THB"
+      ],
+      "locale": "th_TH",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "tr",
+      "name_zh": "土耳其",
+      "name_en": "Türkiye",
+      "default_currency": "TRY",
+      "currency_codes": [
+        "TRY"
+      ],
+      "locale": "tr_TR",
+      "enabled": true,
+      "group": "europe",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "tw",
+      "name_zh": "中国台湾",
+      "name_en": "Taiwan",
+      "default_currency": "TWD",
+      "currency_codes": [
+        "TWD"
+      ],
+      "locale": "zh_Hant_TW",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "ua",
+      "name_zh": "乌克兰",
+      "name_en": "Ukraine",
+      "default_currency": "USD",
+      "currency_codes": [
+        "USD"
+      ],
+      "locale": "uk_UA",
+      "enabled": true,
+      "group": "europe",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "us",
+      "name_zh": "美国",
+      "name_en": "United States",
+      "default_currency": "USD",
+      "currency_codes": [
+        "USD"
+      ],
+      "locale": "en_US",
+      "enabled": true,
+      "group": "americas",
+      "verified_at": "2026-11-24"
+    },
+    {
+      "country_code": "vn",
+      "name_zh": "越南",
+      "name_en": "Vietnam",
+      "default_currency": "VND",
+      "currency_codes": [
+        "VND"
+      ],
+      "locale": "vi_VN",
+      "enabled": true,
+      "group": "asia_pacific",
+      "verified_at": "2026-11-24"
+    }
+  ],
+  "enabled_count": 20
+}

@@ -264,8 +264,13 @@ class TestMeta:
             assert codes == sorted(codes) and "cn" in codes and "us" in codes
             assert listing["enabled_count"] == 20
             us = next(item for item in listing["items"] if item["country_code"] == "us")
-            assert (us["enabled"], us["default_currency"]) == (True, "USD")
+            assert (us["enabled"], us["default_currency"], us["group"]) == (True, "USD", "americas")
             assert "USD" in us["currency_codes"]
+            assert {item["group"] for item in listing["items"]} == {
+                "americas",
+                "asia_pacific",
+                "europe",
+            }
 
         go(tmp_path, body)
 

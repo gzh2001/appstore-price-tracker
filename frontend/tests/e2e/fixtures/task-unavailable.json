@@ -1,0 +1,36 @@
+{
+  "task_id": "task_c19fcd16d8324f39",
+  "app_id": "6475594930",
+  "parent_task_id": null,
+  "status": "SUCCEEDED",
+  "stage": null,
+  "result_status": "NO_COMPARABLE_PRICES",
+  "result_available": false,
+  "requested_regions": [
+    "cn"
+  ],
+  "total_regions": 1,
+  "target_currency": "CNY",
+  "force_refresh": false,
+  "queue_position": null,
+  "retry_after_seconds": null,
+  "created_at": "2026-11-24T12:00:01.529017Z",
+  "started_at": "2026-11-24T12:00:01.540912Z",
+  "finished_at": "2026-11-24T12:00:01.592828Z",
+  "progress": {
+    "total": 1,
+    "completed": 1,
+    "success": 0,
+    "failed": 0,
+    "no_iap": 0,
+    "unavailable": 1,
+    "availability_unknown": 0,
+    "not_listed": 0,
+    "partial_parse": 0,
+    "cancelled": 0,
+    "pending": 0,
+    "fetching": 0,
+    "retry_wait": 0,
+    "percent": 100
+  }
+}

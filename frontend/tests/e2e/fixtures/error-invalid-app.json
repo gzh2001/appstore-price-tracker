@@ -1,0 +1,9 @@
+{
+  "status": 422,
+  "error": {
+    "code": "INVALID_APP",
+    "message": "请输入合法的 App Store URL 或数字 App ID",
+    "request_id": "req_5006d9e2e70b",
+    "retryable": false
+  }
+}

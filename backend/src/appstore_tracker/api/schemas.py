@@ -45,6 +45,7 @@ class StorefrontView(BaseModel):
     currency_codes: list[str]
     locale: str
     enabled: bool
+    group: str
     verified_at: str | None = None
 
 

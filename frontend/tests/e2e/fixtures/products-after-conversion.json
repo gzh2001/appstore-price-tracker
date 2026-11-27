@@ -1,0 +1,124 @@
+{
+  "task_id": "task_c6b0f41244254d70",
+  "result_version": "cmp_912f51887f9a45c3",
+  "target_currency": "USD",
+  "mapping_version": 1,
+  "products": [
+    {
+      "id": "prod_afa5e192f860451a",
+      "key": "name:career bundle",
+      "name": "Career Bundle",
+      "match_method": "NORMALIZED_NAME",
+      "members": [
+        {
+          "country_code": "gb",
+          "local_name": "Career Bundle",
+          "raw_price": "£4.99"
+        },
+        {
+          "country_code": "jp",
+          "local_name": "Career Bundle",
+          "raw_price": "¥800"
+        },
+        {
+          "country_code": "tr",
+          "local_name": "Career Bundle",
+          "raw_price": "₺249,99"
+        },
+        {
+          "country_code": "us",
+          "local_name": "Career Bundle",
+          "raw_price": "$4.99"
+        }
+      ],
+      "comparable_regions": 3
+    },
+    {
+      "id": "prod_ace939ebfc684554",
+      "key": "name:engineer bundle",
+      "name": "Engineer Bundle",
+      "match_method": "NORMALIZED_NAME",
+      "members": [
+        {
+          "country_code": "gb",
+          "local_name": "Engineer Bundle",
+          "raw_price": "£0.99"
+        },
+        {
+          "country_code": "jp",
+          "local_name": "Engineer Bundle",
+          "raw_price": "¥150"
+        },
+        {
+          "country_code": "tr",
+          "local_name": "Engineer Bundle",
+          "raw_price": "₺49,99"
+        },
+        {
+          "country_code": "us",
+          "local_name": "Engineer Bundle",
+          "raw_price": "$0.99"
+        }
+      ],
+      "comparable_regions": 3
+    },
+    {
+      "id": "prod_0a6328e472f84cb6",
+      "key": "name:remove ads",
+      "name": "Remove Ads",
+      "match_method": "MANUAL_GROUP",
+      "members": [
+        {
+          "country_code": "gb",
+          "local_name": "Remove Ads",
+          "raw_price": "£1.99"
+        },
+        {
+          "country_code": "jp",
+          "local_name": "広告削除",
+          "raw_price": "¥300"
+        },
+        {
+          "country_code": "tr",
+          "local_name": "Remove Ads",
+          "raw_price": "₺99,99"
+        },
+        {
+          "country_code": "us",
+          "local_name": "Remove Ads",
+          "raw_price": "$1.99"
+        }
+      ],
+      "comparable_regions": 3
+    },
+    {
+      "id": "prod_8f6b49a8fa67426e",
+      "key": "name:sandbox bundle",
+      "name": "Sandbox Bundle",
+      "match_method": "NORMALIZED_NAME",
+      "members": [
+        {
+          "country_code": "gb",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "£2.99"
+        },
+        {
+          "country_code": "jp",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "¥500"
+        },
+        {
+          "country_code": "tr",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "₺149,99"
+        },
+        {
+          "country_code": "us",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "$2.99"
+        }
+      ],
+      "comparable_regions": 3
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "status": 405,
+  "error": {
+    "code": "METHOD_NOT_ALLOWED",
+    "message": "Method Not Allowed",
+    "request_id": "req_5c6da04364fa",
+    "retryable": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "status": 429,
+  "retry_after": "5",
+  "error": {
+    "code": "QUEUE_FULL",
+    "message": "等待中的任务已有 0 个，队列已满",
+    "request_id": "req_5df4fd23312b",
+    "retryable": true
+  }
+}

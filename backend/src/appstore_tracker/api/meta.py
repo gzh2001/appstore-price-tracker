@@ -31,6 +31,7 @@ def storefront_view(storefront: Storefront) -> dict:
         "currency_codes": list(storefront.currency_codes),
         "locale": storefront.locale,
         "enabled": storefront.enabled,
+        "group": storefront.group,
         "verified_at": day(storefront.verified_at),
     }
 

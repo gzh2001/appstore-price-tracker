@@ -28,6 +28,6 @@ MVP 完成定义要求用户不借助 CLI 就能完成“输入应用 → 查看
 
 ## Impact
 
-- 新增 `frontend/`（含 `pnpm-lock.yaml`）、组件测试和 Playwright 端到端测试；不改动后端代码。
+- 新增 `frontend/`（含 `pnpm-lock.yaml`）、组件测试和 Playwright 端到端测试。后端只追加一个字段：地区清单接口返回地区分组，供地区选择器分组显示；不改后端的业务逻辑。
 - 前置变更为 [add-rest-api-and-cli](../add-rest-api-and-cli/proposal.md)。其接口契约定型后可与该变更的尾段并行，集成验收在其归档后进行。
 - 验收对应 AC-17、22、32、35 的前端部分、AC-24 的手动分组部分和 NFR-09；测试策略见需求文档 §12.2。

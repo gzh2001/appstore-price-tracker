@@ -1,0 +1,18 @@
+{
+  "task_id": "task_c6b0f41244254d70",
+  "result_version": "cmp_00ab7032a5164cdf",
+  "items": [
+    {
+      "snapshot_id": "snap_612c6fb3f60c4980",
+      "country_code": "jp",
+      "local_name": "広告削除",
+      "raw_price": "¥300",
+      "amount": "300",
+      "currency": "JPY",
+      "collected_at": "2026-11-24T12:00:01.310531Z",
+      "reason": "没有其他地区的同名条目",
+      "candidates": [],
+      "source_url": "https://apps.apple.com/jp/app/id6475594930?l=en"
+    }
+  ]
+}

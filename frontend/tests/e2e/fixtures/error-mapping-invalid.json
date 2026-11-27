@@ -1,0 +1,9 @@
+{
+  "status": 422,
+  "error": {
+    "code": "MAPPING_INVALID",
+    "message": "条目 us/remove ads 已属于分组 group:0404c4822579",
+    "request_id": "req_475f33c8889e",
+    "retryable": false
+  }
+}

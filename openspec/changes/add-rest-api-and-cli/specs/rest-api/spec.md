@@ -30,11 +30,11 @@
 - **THEN** 返回 422，并说明每页最多 200 条
 
 ### Requirement: 地区与货币查询
-系统 SHALL 提供 `GET /api/v1/storefronts` 返回已配置的地区及其启用状态、默认货币与名称，提供 `GET /api/v1/currencies` 返回可作为目标货币的货币清单并标出默认货币。
+系统 SHALL 提供 `GET /api/v1/storefronts` 返回已配置的地区及其启用状态、默认货币、名称与地区分组，提供 `GET /api/v1/currencies` 返回可作为目标货币的货币清单并标出默认货币。
 
 #### Scenario: 查询地区
 - **WHEN** 调用 `GET /api/v1/storefronts`
-- **THEN** 返回全部已配置地区，每个带有 `country_code`、`name_zh`、`name_en`、`default_currency`、`enabled`
+- **THEN** 返回全部已配置地区，每个带有 `country_code`、`name_zh`、`name_en`、`default_currency`、`enabled` 与 `group`（地区分组，前端的地区选择器按它分组）
 
 ### Requirement: 存活、就绪与运行指标
 系统 SHALL 提供 `GET /healthz` 表示进程存活，`GET /readyz` 表示可以接受任务（迁移已完成、执行器在运行）。系统 SHALL 提供 `GET /api/v1/metrics` 返回运行中的任务数、排队任务数、Apple 在途请求数、请求启动速率、重试次数、冷却剩余时间、缓存命中与未命中次数、合并请求数。

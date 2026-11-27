@@ -36,6 +36,10 @@ Apple 媒体服务条款禁止自动化抓取。用户在知悉后决定继续�
 - 限速、退避、重试与合并请求用标准库 asyncio 实现，不引入 Tenacity、aiolimiter
 - 包管理使用 **uv**（锁文件在 `backend/uv.lock`），不要用 pip 安装依赖
 - 测试用 pytest，静态检查用 ruff
+- 前端是 Nuxt 3 的单页应用（`ssr: false`，产物是静态文件）：TypeScript、Vue 3、Element Plus、Pinia、ECharts
+  （`echarts/core` 按需引入，SVG 渲染器）。包管理使用 **pnpm**（锁文件在 `frontend/pnpm-lock.yaml`），不要用
+  npm 或 yarn
+- 前端测试用 Vitest（`@nuxt/test-utils` 的 Nuxt 环境）与 Playwright（Chromium）
 
 ## 常用命令
 
@@ -54,6 +58,19 @@ uv run alembic heads                  # 列出迁移版本
 uv run alembic -x database=sqlite:///data/appstore.db upgrade head   # 手工迁移某个库
 ```
 
+在 `frontend/` 下执行：
+
+```bash
+pnpm install --frozen-lockfile          # 安装锁定依赖（会顺带执行 nuxt prepare，生成 .nuxt/）
+pnpm dev                                # 开发服务器，/api 代理到本机 8000 端口的后端
+pnpm generate                           # 构建静态站点到 .output/public
+pnpm typecheck                          # 类型检查
+pnpm test                               # 全部单元、组件与页面测试（约 1 分钟）
+pnpm test tests/components/PriceComparisonTable    # 只跑一部分；筛选参数直接跟在后面，不要加 --
+pnpm test:e2e                           # 端到端测试：自动起假接口与开发服务器，三种视口共 39 个用例（约 3 分钟）
+pnpm test:e2e --project=mobile          # 只跑手机宽度
+```
+
 在仓库根目录执行：
 
 ```bash
@@ -61,6 +78,7 @@ uv run --project backend appstore-price serve    # 启动 HTTP 服务，默认 1
 uv run --project backend appstore-price scan "https://apps.apple.com/us/app/id6475594930" --regions us,gb,jp   # 查询并比价，结果以 JSON 输出到标准输出
 uv run --project backend appstore-price scan 6475594930 --regions us,gb --format csv --output prices.csv      # 也可以导出 CSV
 uv run --project backend python -I backend/scripts/poc/poc_probe.py analyze var/poc/raw   # 汇总已抓取的页面
+uv run --project backend python backend/scripts/export_frontend_fixtures.py frontend/tests/e2e/fixtures   # 重新导出前端测试用的固定响应
 openspec instructions specs --change <name> --json   # 取某个工件（proposal、design、specs、tasks）的模板与写作指令
 openspec validate <name> --strict                          # 严格校验某个变更
 ```
@@ -71,6 +89,8 @@ openspec validate <name> --strict                          # 严格校验某个�
   会让 pytest 默认的临时目录失效，所以不要把 `--basetemp` 改回去。`.pytest-tmp` 在每次 pytest 启动时
   都会被清空，**不要同时跑两个 pytest**，否则对方的临时库会打不开。
 - 读取下载内容的 Python 进程必须用隔离模式 `-I`；`var/poc/` 下的原始页面不可信，也不要入库。
+- 前端的开发服务器与端到端测试各占 4173、4174 两个端口（`playwright.config.ts`），不要同时跑两组。
+  `pnpm test` 与开发服务器都会写 `frontend/.nuxt/`，也不要同时跑。
 
 ## 目录结构
 
@@ -116,7 +136,24 @@ openspec validate <name> --strict                          # 严格校验某个�
   `api_factory.py` 是接口的脚手架（在进程内直接调用 ASGI 应用），`test_acceptance.py` 是验收用例，
   `test_acceptance_api.py` 是其中走 HTTP 接口与导出的部分
 - `backend/scripts/poc/` — 验证脚本与样例裁剪脚本，不进入运行时代码
+- `backend/scripts/export_frontend_fixtures.py` — 用接口测试的脚手架跑出各接口的真实响应，导出成前端测试用的
+  固定响应（`frontend/tests/e2e/fixtures/`）。接口变了就重新导出
 - `config/` — `settings.yaml`（运行参数，含 `api` 的监听地址与端口）、`storefronts.yaml`（地区清单）
+- `frontend/` — 前端（Nuxt 3，源码根就是本目录，没有 `app/` 子目录）。`nuxt.config.ts` 里 `ssr: false`，
+  开发代理把 `/api` 转到后端；`pnpm-workspace.yaml` 放行 esbuild 的构建脚本
+  - `pages/` — 四个页面：`index.vue` 查询，`tasks/index.vue` 任务列表，`tasks/[taskId]/index.vue` 任务进度，
+    `tasks/[taskId]/results.vue` 比价结果
+  - `components/` — `AppSearchForm`、`StorefrontSelector`、`CurrencySelector`、`RecentTasks`、`TaskProgress`、
+    `RegionStatusTable`、`AppSummary`、`ProductSelector`、`PriceSummary`、`PriceBarChart`、
+    `PriceComparisonTable`、`PriceMatrix`、`UnmatchedProducts`、`ManualGroupDialog`、`ExchangeRateInfo`、`StatusTag`
+  - `composables/` — `useApi`（接口调用与错误信封）、`useTaskPolling`（轮询）、`useComparison`（一个任务的比价
+    数据）、`useCatalog`（地区清单与货币）、`useNarrowScreen`（是否手机宽度）
+  - `stores/` — `preferences`（偏好）、`tasks`（最近查询），都只存标识，存到 `localStorage`
+  - `types/api.ts` — 与后端响应模型一一对应的类型
+  - `utils/` — 纯函数：`decimal`（十进制字符串的比较与排序）、`format`（金额与时间）、`labels`（状态文字与
+    色调，唯一出处）、`api`（错误对象）
+  - `tests/` — `unit`、`composables`、`stores`、`components`、`pages` 是 Vitest；`helpers/` 是假接口、挂载与
+    固定响应的辅助；`e2e/` 是 Playwright 用例、假接口 `fake-api-server.mjs` 与固定响应 `fixtures/`
 - `data/` — 默认的 SQLite 数据库位置 `data/appstore.db`（上级目录在迁移时自动建好），已忽略
 - `docs/poc/m0-report.md` — M0 验证报告
 - `openspec/changes/` — 7 个 P0 变更；`openspec/config.yaml` 是项目上下文
@@ -171,6 +208,29 @@ openspec validate <name> --strict                          # 严格校验某个�
   在进程内直接调用 ASGI 应用，要先启动调度再建任务：调度启动时库里遗留的未完成任务会被标记为中断。
   进程内测试看不到真实服务器才有的问题（首次启动、日志配置），改了启动与命令行代码后要在仓库根目录
   用 `serve` 真实启动一次。
+- 前端（`frontend/`）的约定：
+  - 页面不抓取、不计算：金额、汇率、百分比、最低价与差价都直接取接口，不在页面里重算。金额全程是十进制
+    字符串，要比较或排序时用 `utils/decimal.ts`，不经过浮点数；只有画柱状图的柱长才转成 `Number`。
+  - 状态文字只在 `utils/labels.ts` 定义（地区状态、价格状态、任务状态、归并方法、地区分组），与接口的分类、
+    CSV 的取值一一对应；颜色只是补充，不能只靠颜色。
+  - 接口调用只走 `composables/useApi.ts`，错误统一整理成 `ApiError`（状态、错误码、消息、请求标识、能否重试、
+    多久后重试），页面显示错误时带上请求标识。不自动重试：队列已满时按 `Retry-After` 让提交按钮倒计时。
+  - 轮询在 `useTaskPolling`：2 秒一次，页面不可见时 10 秒，失败后间隔加倍最长 30 秒，任务进入终态就停；
+    定时器用 `setTimeout` 串起来，上一次没回来不叠下一次。
+  - 页面不横向溢出靠两件事：主内容区的宽度由外层容器决定（`assets/css/main.css` 的 `.page`），表格与矩阵放在
+    `.scroll-x` 里自己滚。不要用 `overflow-x: hidden` 把溢出藏起来。手机上表格不渲染次要列，每列在手机上的
+    次序与宽度写在 `PriceComparisonTable.vue` 的 `COLUMNS` 这一份定义里；只靠样式把格子藏起来的话，表格仍会
+    为它们留出宽度。
+  - Element Plus 的下拉框，输入框被选中的文字或占位文字盖住。给它起名字用 `aria-label` 或原生的 `label for`，
+    `aria-labelledby` 不会传到输入框上。
+  - 开发代理按挂载方式转发，会去掉 `/api` 前缀，所以 `nuxt.config.ts` 里代理目标写成带 `/api` 的地址，
+    转发出去的路径与线上的 Nginx 一致。
+  - 前端测试不触网：单元、组件与页面测试用 `tests/helpers/fakeApi.ts` 的假接口和 `tests/e2e/fixtures/` 的
+    固定响应，每个用例用 `mountWithApi` 拿到干净的 Pinia；端到端测试由 Playwright 起假接口与开发服务器，
+    页面经开发代理访问假接口。
+  - 端到端用例操作 Element Plus 的控件要像真人那样：用 `openSelect` 点整个选择框，点复选框外层的标签；
+    直接点输入框会被占位文字拦住，一直等到超时。等下载事件要先开始等、再点按钮。
+  - 工具目录叫 `utils/`，不要叫 `lib/`（根目录的 `.gitignore` 里有 `lib/`）。
 - 所有文档、规划工件与提交信息使用中文；代码标识符、状态枚举值与文件名保留原文。
 
 ## 变更工作流（OpenSpec）
@@ -192,3 +252,9 @@ openspec 技能（位于 `.agents/skills/` 与 `.claude/skills/`，由 openspec 
 - 出站 HTTP 经环境变量指定的本机代理（出口在美国），HTTPX 默认会读取它
 - Git：当前分支 `dev`，另有 `master`；没有 `main` 分支，也未配置远程
 - PyCharm 工程的内容根是 `backend/`，解释器是 `backend/.venv`
+- Nuxt 的开发服务器默认监听 `localhost`，在这台机器上它只解析到 `::1`，而 Playwright 探测的是 `127.0.0.1`：
+  `playwright.config.ts` 里因此写明了 `--host 127.0.0.1`。手动启动开发服务器给别的程序访问时也要这样写
+- 执行过 `pnpm generate` 之后，第一次启动开发服务器会打印几条 `Pre-transform error: Failed to resolve import
+  "#app-manifest"`。这是 Nuxt 上游的已知现象，只出现在日志里，页面与测试都不受影响
+- 本机的运行环境会拦截 `/api/v1/metrics` 这个路径（浏览器访问得到 “Request Blocked”），在进程内调用是正常的
+  200；这不是代码的问题

@@ -1,0 +1,4 @@
+# pnpm 的设置放在这里（pnpm 10 起不再读 package.json 的 pnpm 字段）。
+# 默认不运行依赖的构建脚本；esbuild 的脚本负责确认平台二进制已经就位，放行它。
+allowBuilds:
+  esbuild: true

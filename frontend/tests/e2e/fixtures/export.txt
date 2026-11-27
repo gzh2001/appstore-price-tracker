@@ -1,0 +1,7 @@
+app_id,product_id,product_name,country_code,region_status,price_status,local_name,raw_price,currency,amount,converted_price,target_currency,fx_rate,fx_rate_date,match_method,collected_at,availability_reason,error_code,source_url
+6475594930,prod_0a6328e472f84cb6,Remove Ads,us,SUCCESS,VALID,Remove Ads,$1.99,USD,1.99,0.199,CNY,10,2026-11-24,NORMALIZED_NAME,2026-11-24T12:00:01.435762Z,,,https://apps.apple.com/us/app/id6475594930?l=en
+6475594930,prod_0a6328e472f84cb6,Remove Ads,tr,SUCCESS,VALID,Remove Ads,"₺99,99",TRY,99.99,9.999,CNY,10,2026-11-24,NORMALIZED_NAME,2026-11-24T12:00:01.466949Z,,,https://apps.apple.com/tr/app/id6475594930?l=en
+6475594930,prod_0a6328e472f84cb6,Remove Ads,cn,UNAVAILABLE,APP_UNAVAILABLE,,,,,,CNY,,,,2026-11-24T12:00:01.300738Z,同一应用在本任务的其他地区返回 200,,https://apps.apple.com/cn/app/id6475594930?l=en
+6475594930,prod_0a6328e472f84cb6,Remove Ads,jp,SUCCESS,PRODUCT_NOT_LISTED,,,,,,CNY,,,,2026-11-24T12:00:01.310531Z,,,https://apps.apple.com/jp/app/id6475594930?l=en
+6475594930,prod_0a6328e472f84cb6,Remove Ads,gb,SUCCESS,FX_UNAVAILABLE,Remove Ads,£1.99,GBP,1.99,,CNY,,,NORMALIZED_NAME,2026-11-24T12:00:01.325551Z,,,https://apps.apple.com/gb/app/id6475594930?l=en
+6475594930,prod_0a6328e472f84cb6,Remove Ads,kr,NETWORK_ERROR,FETCH_FAILED,,,,,,CNY,,,,2026-11-24T12:00:01.369141Z,,HTTP_500,https://apps.apple.com/kr/app/id6475594930?l=en

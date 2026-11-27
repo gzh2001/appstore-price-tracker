@@ -250,3 +250,15 @@ cython_debug/
 
 /.agents/
 /.claude/
+
+# 前端（frontend/）：依赖、Nuxt 的生成物、构建产物与测试报告
+node_modules/
+.nuxt/
+.output/
+.data/
+.vite/
+*.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
+.playwright/

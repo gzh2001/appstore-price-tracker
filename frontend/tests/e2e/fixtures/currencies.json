@@ -1,0 +1,10 @@
+{
+  "default": "CNY",
+  "currencies": [
+    "CNY",
+    "EUR",
+    "GBP",
+    "JPY",
+    "USD"
+  ]
+}

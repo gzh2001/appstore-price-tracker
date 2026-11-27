@@ -1,0 +1,18 @@
+{
+  "app_id": "6475594930",
+  "version": 1,
+  "groups": [
+    {
+      "group_id": "group:c0043c6bcaeb",
+      "label": null,
+      "target": "name:remove ads",
+      "product_key": "name:remove ads",
+      "members": [
+        {
+          "region": "jp",
+          "name": "広告削除"
+        }
+      ]
+    }
+  ]
+}

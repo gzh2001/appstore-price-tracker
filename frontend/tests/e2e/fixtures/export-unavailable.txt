@@ -1,0 +1,2 @@
+app_id,product_id,product_name,country_code,region_status,price_status,local_name,raw_price,currency,amount,converted_price,target_currency,fx_rate,fx_rate_date,match_method,collected_at,availability_reason,error_code,source_url
+6475594930,,,cn,UNAVAILABLE,,,,,,,,,,,,iTunes Lookup 显示该应用在别的地区存在、在目标地区为 0,,https://apps.apple.com/cn/app/id6475594930?l=en

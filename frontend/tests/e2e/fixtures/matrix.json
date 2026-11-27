@@ -1,0 +1,292 @@
+{
+  "task_id": "task_c6b0f41244254d70",
+  "result_version": "cmp_00ab7032a5164cdf",
+  "target_currency": "CNY",
+  "price": "converted",
+  "columns": [
+    {
+      "id": "prod_afa5e192f860451a",
+      "key": "name:career bundle",
+      "name": "Career Bundle",
+      "match_method": "NORMALIZED_NAME"
+    },
+    {
+      "id": "prod_ace939ebfc684554",
+      "key": "name:engineer bundle",
+      "name": "Engineer Bundle",
+      "match_method": "NORMALIZED_NAME"
+    },
+    {
+      "id": "prod_0a6328e472f84cb6",
+      "key": "name:remove ads",
+      "name": "Remove Ads",
+      "match_method": "NORMALIZED_NAME"
+    },
+    {
+      "id": "prod_8f6b49a8fa67426e",
+      "key": "name:sandbox bundle",
+      "name": "Sandbox Bundle",
+      "match_method": "NORMALIZED_NAME"
+    }
+  ],
+  "rows": [
+    {
+      "country_code": "cn",
+      "region_status": "UNAVAILABLE",
+      "availability_reason": "同一应用在本任务的其他地区返回 200",
+      "cells": [
+        {
+          "price_status": "APP_UNAVAILABLE",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "APP_UNAVAILABLE",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "APP_UNAVAILABLE",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "APP_UNAVAILABLE",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        }
+      ]
+    },
+    {
+      "country_code": "gb",
+      "region_status": "SUCCESS",
+      "availability_reason": null,
+      "cells": [
+        {
+          "price_status": "FX_UNAVAILABLE",
+          "local_name": "Career Bundle",
+          "raw_price": "£4.99",
+          "amount": "4.99",
+          "currency": "GBP",
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "FX_UNAVAILABLE",
+          "local_name": "Engineer Bundle",
+          "raw_price": "£0.99",
+          "amount": "0.99",
+          "currency": "GBP",
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "FX_UNAVAILABLE",
+          "local_name": "Remove Ads",
+          "raw_price": "£1.99",
+          "amount": "1.99",
+          "currency": "GBP",
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "FX_UNAVAILABLE",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "£2.99",
+          "amount": "2.99",
+          "currency": "GBP",
+          "converted_price": null,
+          "is_lowest": false
+        }
+      ]
+    },
+    {
+      "country_code": "jp",
+      "region_status": "SUCCESS",
+      "availability_reason": null,
+      "cells": [
+        {
+          "price_status": "VALID",
+          "local_name": "Career Bundle",
+          "raw_price": "¥800",
+          "amount": "800",
+          "currency": "JPY",
+          "converted_price": "80",
+          "is_lowest": false
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Engineer Bundle",
+          "raw_price": "¥150",
+          "amount": "150",
+          "currency": "JPY",
+          "converted_price": "15",
+          "is_lowest": false
+        },
+        {
+          "price_status": "PRODUCT_NOT_LISTED",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "¥500",
+          "amount": "500",
+          "currency": "JPY",
+          "converted_price": "50",
+          "is_lowest": false
+        }
+      ]
+    },
+    {
+      "country_code": "kr",
+      "region_status": "NETWORK_ERROR",
+      "availability_reason": null,
+      "cells": [
+        {
+          "price_status": "FETCH_FAILED",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "FETCH_FAILED",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "FETCH_FAILED",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        },
+        {
+          "price_status": "FETCH_FAILED",
+          "local_name": null,
+          "raw_price": null,
+          "amount": null,
+          "currency": null,
+          "converted_price": null,
+          "is_lowest": false
+        }
+      ]
+    },
+    {
+      "country_code": "tr",
+      "region_status": "SUCCESS",
+      "availability_reason": null,
+      "cells": [
+        {
+          "price_status": "VALID",
+          "local_name": "Career Bundle",
+          "raw_price": "₺249,99",
+          "amount": "249.99",
+          "currency": "TRY",
+          "converted_price": "24.999",
+          "is_lowest": false
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Engineer Bundle",
+          "raw_price": "₺49,99",
+          "amount": "49.99",
+          "currency": "TRY",
+          "converted_price": "4.999",
+          "is_lowest": false
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Remove Ads",
+          "raw_price": "₺99,99",
+          "amount": "99.99",
+          "currency": "TRY",
+          "converted_price": "9.999",
+          "is_lowest": false
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "₺149,99",
+          "amount": "149.99",
+          "currency": "TRY",
+          "converted_price": "14.999",
+          "is_lowest": false
+        }
+      ]
+    },
+    {
+      "country_code": "us",
+      "region_status": "SUCCESS",
+      "availability_reason": null,
+      "cells": [
+        {
+          "price_status": "VALID",
+          "local_name": "Career Bundle",
+          "raw_price": "$4.99",
+          "amount": "4.99",
+          "currency": "USD",
+          "converted_price": "0.499",
+          "is_lowest": true
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Engineer Bundle",
+          "raw_price": "$0.99",
+          "amount": "0.99",
+          "currency": "USD",
+          "converted_price": "0.099",
+          "is_lowest": true
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Remove Ads",
+          "raw_price": "$1.99",
+          "amount": "1.99",
+          "currency": "USD",
+          "converted_price": "0.199",
+          "is_lowest": true
+        },
+        {
+          "price_status": "VALID",
+          "local_name": "Sandbox Bundle",
+          "raw_price": "$2.99",
+          "amount": "2.99",
+          "currency": "USD",
+          "converted_price": "0.299",
+          "is_lowest": true
+        }
+      ]
+    }
+  ]
+}

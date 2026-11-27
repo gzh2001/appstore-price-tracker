@@ -1,0 +1,21 @@
+{
+  "task_id": "task_c19fcd16d8324f39",
+  "items": [
+    {
+      "country_code": "cn",
+      "status": "UNAVAILABLE",
+      "availability_reason": "iTunes Lookup 显示该应用在别的地区存在、在目标地区为 0",
+      "evidence_type": "ITUNES_LOOKUP",
+      "retryable": false,
+      "http_status": 404,
+      "source_url": "https://apps.apple.com/cn/app/id6475594930?l=en",
+      "final_url": "https://apps.apple.com/cn/app/id6475594930?l=en",
+      "checked_at": "2026-11-24T12:00:01.567369Z",
+      "cache_hit": false,
+      "attempts": 1,
+      "error_code": null,
+      "next_retry_at": null,
+      "cache_expires_at": "2026-11-24T18:00:01.567369Z"
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "items": [
+    {
+      "task_id": "task_85d8007138004a89",
+      "app_id": "6475594930",
+      "parent_task_id": null,
+      "status": "SUCCEEDED",
+      "stage": null,
+      "result_status": null,
+      "result_available": true,
+      "requested_regions": [
+        "de"
+      ],
+      "total_regions": 1,
+      "target_currency": "CNY",
+      "force_refresh": false,
+      "queue_position": null,
+      "retry_after_seconds": null,
+      "created_at": "2026-11-24T12:00:01.246032Z",
+      "started_at": "2026-11-24T12:00:01.712788Z",
+      "finished_at": "2026-11-24T12:00:01.896764Z",
+      "progress": {
+        "total": 1,
+        "completed": 1,
+        "success": 1,
+        "failed": 0,
+        "no_iap": 0,
+        "unavailable": 0,
+        "availability_unknown": 0,
+        "not_listed": 0,
+        "partial_parse": 0,
+        "cancelled": 0,
+        "pending": 0,
+        "fetching": 0,
+        "retry_wait": 0,
+        "percent": 100
+      }
+    },
+    {
+      "task_id": "task_c6b0f41244254d70",
+      "app_id": "6475594930",
+      "parent_task_id": null,
+      "status": "PARTIAL_SUCCESS",
+      "stage": null,
+      "result_status": null,
+      "result_available": true,
+      "requested_regions": [
+        "cn",
+        "gb",
+        "jp",
+        "kr",
+        "tr",
+        "us"
+      ],
+      "total_regions": 6,
+      "target_currency": "CNY",
+      "force_refresh": false,
+      "queue_position": null,
+      "retry_after_seconds": null,
+      "created_at": "2026-11-24T12:00:01.204661Z",
+      "started_at": "2026-11-24T12:00:01.221914Z",
+      "finished_at": "2026-11-24T12:00:01.702256Z",
+      "progress": {
+        "total": 6,
+        "completed": 6,
+        "success": 4,
+        "failed": 1,
+        "no_iap": 0,
+        "unavailable": 1,
+        "availability_unknown": 0,
+        "not_listed": 0,
+        "partial_parse": 0,
+        "cancelled": 0,
+        "pending": 0,
+        "fetching": 0,
+        "retry_wait": 0,
+        "percent": 100
+      }
+    }
+  ],
+  "total": 2,
+  "page": 1,
+  "page_size": 20
+}

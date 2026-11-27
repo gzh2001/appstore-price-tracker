@@ -1,0 +1,45 @@
+{
+  "provider": "fake",
+  "base": "CNY",
+  "fetched_at": "2026-11-24T12:00:02.155533Z",
+  "stale": false,
+  "mixed_rate_dates": false,
+  "error": null,
+  "rates": [
+    {
+      "currency": "JPY",
+      "rate": "10",
+      "rate_date": "2026-11-24",
+      "stale": false,
+      "missing_reason": null
+    },
+    {
+      "currency": "KRW",
+      "rate": "10",
+      "rate_date": "2026-11-24",
+      "stale": false,
+      "missing_reason": null
+    },
+    {
+      "currency": "TRY",
+      "rate": "10",
+      "rate_date": "2026-11-24",
+      "stale": false,
+      "missing_reason": null
+    },
+    {
+      "currency": "USD",
+      "rate": "10",
+      "rate_date": "2026-11-24",
+      "stale": false,
+      "missing_reason": null
+    },
+    {
+      "currency": "GBP",
+      "rate": null,
+      "rate_date": null,
+      "stale": false,
+      "missing_reason": "提供方没有返回该货币的汇率"
+    }
+  ]
+}

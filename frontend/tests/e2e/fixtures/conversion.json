@@ -1,0 +1,15 @@
+{
+  "task_id": "task_c6b0f41244254d70",
+  "result_version": "cmp_912f51887f9a45c3",
+  "target_currency": "USD",
+  "mapping_version": 1,
+  "exchange": {
+    "provider": "fake",
+    "batch_id": "fx_a0203d5b371946a0",
+    "target_currency": "USD",
+    "stale": false,
+    "mixed_rate_dates": false,
+    "fetched_at": "2026-11-24T12:00:02.684583Z",
+    "error": null
+  }
+}
