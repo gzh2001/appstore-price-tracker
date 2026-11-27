@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from time import perf_counter
 
 from appstore_tracker.models import CrawlResult, CrawlTask
 from appstore_tracker.storage.database import Database
@@ -23,6 +24,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def catalog() -> StorefrontCatalog:
     return StorefrontCatalog.load(REPO_ROOT / "config" / "storefronts.yaml")
+
+
+def wall_clock() -> Callable[[], datetime]:
+    """锚定在 ``NOW`` 的墙上时钟：从 ``NOW`` 起随真实时间流动。
+
+    汇率新旧按“获取日期减汇率日期”算，假提供方的汇率日期又都相对 ``TODAY``，所以获取时间不能取
+    真实的今天；时间戳还要互不相同（任务列表按创建时间倒序），所以也不能停住不动。
+    """
+    started = perf_counter()
+    return lambda: NOW + timedelta(seconds=perf_counter() - started)
 
 
 def database_url(tmp_path: Path, name: str = "test.db") -> str:

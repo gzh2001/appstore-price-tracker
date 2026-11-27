@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import event, text
@@ -31,6 +32,34 @@ def sync_url(url: str) -> str:
     if url.startswith(SQLITE_ASYNC_PREFIX):
         return SQLITE_SYNC_PREFIX + url[len(SQLITE_ASYNC_PREFIX) :]
     return url
+
+
+def resolve_url(configured: str, *, cwd: Path | None = None) -> str:
+    """把配置里的数据库地址变成异步引擎能用的地址。
+
+    配置可以写文件路径，也可以写 ``sqlite:///`` 或 ``sqlite+aiosqlite:///`` 形式的地址。
+    相对路径按 ``cwd`` 解析（默认是当前工作目录），返回的总是带驱动名、绝对路径的地址，
+    之后工作目录变了也不受影响。
+    """
+    value = configured.strip()
+    is_url = False
+    for prefix in (SQLITE_ASYNC_PREFIX, SQLITE_SYNC_PREFIX):
+        if value.startswith(prefix):
+            value, is_url = value[len(prefix) :], True
+            break
+    if not is_url and "://" in value:
+        raise ValueError(f"只支持 SQLite 的地址：{configured!r}")
+    if is_url:
+        if value.startswith("//"):
+            # POSIX 的绝对路径（容器里常用），原样保留
+            return SQLITE_ASYNC_PREFIX + value
+        # 其余的总以一个斜杠开头，去掉它就是文件路径：sqlite:///data/x.db 是相对路径，
+        # sqlite:///D:/x.db 是 Windows 的绝对路径
+        value = value[1:]
+    path = Path(value)
+    if not path.is_absolute():
+        path = (Path.cwd() if cwd is None else cwd) / path
+    return f"{SQLITE_ASYNC_PREFIX}/{path.resolve().as_posix()}"
 
 
 class Database:
@@ -71,7 +100,7 @@ class Database:
 
     @classmethod
     def from_settings(cls, settings: Settings, **options: Any) -> Database:
-        return cls(settings.storage.database, **options)
+        return cls(resolve_url(settings.storage.database), **options)
 
     def session(self) -> AsyncSession:
         return self._sessions()

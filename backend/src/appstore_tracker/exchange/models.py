@@ -33,6 +33,10 @@ class ExchangeProvider(Protocol):
 
     async def fetch_rates(self, base: str, quotes: Sequence[str]) -> list[Quote]: ...
 
+    async def list_currencies(self) -> list[str]:
+        """提供方支持的货币（法币），代码大写、升序。"""
+        ...
+
 
 @dataclass(frozen=True)
 class Rate:

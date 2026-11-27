@@ -27,17 +27,32 @@ class Exchange:
     """假的汇率提供方：任何货币的汇率都是 ``rate``，即 1 目标货币等于 ``rate`` 本地货币。"""
 
     name = "fake"
+    currencies = ("CNY", "EUR", "GBP", "JPY", "USD")
 
     def __init__(self, rate: Decimal = Decimal(10)) -> None:
         self.rate = rate
         self.calls: list[tuple[str, tuple[str, ...]]] = []
         self.error: Exception | None = None
+        self.omit: tuple[str, ...] = ()  # 这些货币不返回，相当于没有汇率
+        self.ages: dict[str, int] = {}  # 这些货币的汇率日期比今天早多少天
+        self.currency_error: Exception | None = None  # 列出货币时抛出
+        self.currency_calls = 0
+
+    async def list_currencies(self) -> list[str]:
+        self.currency_calls += 1
+        if self.currency_error is not None:
+            raise self.currency_error
+        return list(self.currencies)
 
     async def fetch_rates(self, base: str, quotes: list[str]) -> list[Quote]:
         self.calls.append((base, tuple(quotes)))
         if self.error is not None:
             raise self.error
-        return [Quote(code, self.rate, TODAY) for code in quotes]
+        return [
+            Quote(code, self.rate, TODAY - timedelta(days=self.ages.get(code, 0)))
+            for code in quotes
+            if code not in self.omit
+        ]
 
 
 Response = httpx.Response | Exception | asyncio.Event

@@ -99,10 +99,15 @@ class StorageSettings(_Section):
     def _database_matches_type(cls, value: str, info: ValidationInfo) -> str:
         kind = info.data.get("type")
         if kind is not None and "://" in value and not value.startswith(kind):
-            raise ValueError(
-                f"type 为 {kind} 时，database 必须是文件路径或 {kind}:/// 形式的 URL"
-            )
+            raise ValueError(f"type 为 {kind} 时，database 必须是文件路径或 {kind}:/// 形式的 URL")
         return value
+
+
+class ApiSettings(_Section):
+    """HTTP 服务的监听地址。默认只绑定本机；公网部署的要求见需求文档 NFR-11。"""
+
+    host: str = Field(default="127.0.0.1", min_length=1)
+    port: int = Field(default=8000, ge=1, le=65535)
 
 
 class Settings(_Section):
@@ -113,11 +118,10 @@ class Settings(_Section):
     crawler: CrawlerSettings = Field(default_factory=CrawlerSettings)
     exchange: ExchangeSettings = Field(default_factory=ExchangeSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
+    api: ApiSettings = Field(default_factory=ApiSettings)
 
 
-def load_settings(
-    environ: Mapping[str, str] | None = None, *, cwd: Path | None = None
-) -> Settings:
+def load_settings(environ: Mapping[str, str] | None = None, *, cwd: Path | None = None) -> Settings:
     """按三层优先级加载并校验配置。
 
     相对路径（包括 ``APP_CONFIG`` 本身）都相对于 ``cwd`` 解析，默认为当前工作目录。
@@ -140,9 +144,7 @@ def load_settings(
     return settings
 
 
-def _read_config_file(
-    environ: Mapping[str, str], cwd: Path, problems: list[str]
-) -> dict[str, Any]:
+def _read_config_file(environ: Mapping[str, str], cwd: Path, problems: list[str]) -> dict[str, Any]:
     explicit = environ.get(ENV_CONFIG_PATH)
     if explicit:
         path = cwd / explicit
@@ -178,8 +180,7 @@ def _env_overrides(environ: Mapping[str, str], problems: list[str]) -> dict[str,
             path: tuple[str, ...] = ("storage", "database")
         elif name.startswith(ENV_PREFIX):
             path = tuple(
-                part.lower()
-                for part in name[len(ENV_PREFIX) :].split(ENV_NESTED_DELIMITER)
+                part.lower() for part in name[len(ENV_PREFIX) :].split(ENV_NESTED_DELIMITER)
             )
         else:
             continue

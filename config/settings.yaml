@@ -45,3 +45,7 @@ exchange:
 storage:
   type: sqlite
   database: data/appstore.db # 文件路径，或 sqlite:/// 形式的 URL
+
+api:
+  host: 127.0.0.1 # 只绑定本机；容器里用 APPSTORE_API__HOST=0.0.0.0
+  port: 8000

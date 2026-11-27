@@ -112,3 +112,30 @@ class PriceStatus(StrEnum):
 
 PUBLIC_PAGE = "public_page"
 """数据范围：公开页面展示的内购列表，不代表应用全部内购。"""
+
+
+class TaskStatus(StrEnum):
+    """查询任务的状态（需求文档 §5.8）。"""
+
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    PARTIAL_SUCCESS = "PARTIAL_SUCCESS"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    INTERRUPTED = "INTERRUPTED"
+
+
+TASK_UNFINISHED_STATUSES = frozenset({TaskStatus.QUEUED, TaskStatus.RUNNING})
+"""还没有结束的任务状态：排队中与运行中。可以取消，也还不能重试。"""
+
+TASK_FAILED_STATUSES = frozenset({TaskStatus.FAILED, TaskStatus.CANCELLED, TaskStatus.INTERRUPTED})
+"""没有拿到完整结果就结束的任务状态。"""
+
+
+class TaskStage(StrEnum):
+    """任务运行中的阶段。"""
+
+    FETCHING = "FETCHING"
+    MATCHING = "MATCHING"
+    CONVERTING = "CONVERTING"

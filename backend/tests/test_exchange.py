@@ -130,6 +130,39 @@ class TestFrankfurterProvider:
 
         assert quotes == [Quote("TRY", Decimal(1), None)]
 
+    def test_currencies_are_fiat_only_sorted_and_uppercased(self) -> None:
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return httpx.Response(
+                200,
+                json=[
+                    {"iso_code": "usd", "type": "currency", "name": "US Dollar"},
+                    {"iso_code": "JPY", "type": "currency", "name": "Japanese Yen"},
+                    {"iso_code": "BTC", "type": "crypto", "name": "Bitcoin"},
+                    {"iso_code": "XAU", "type": "metal", "name": "Gold"},
+                    {"iso_code": "", "type": "currency"},
+                    {"type": "currency"},
+                    {"iso_code": "EURO", "type": "currency"},
+                ],
+            )
+
+        assert go(provider_with(handler).list_currencies()) == ["JPY", "USD"]
+        assert seen[0].url == f"{DEFAULT_BASE_URL}/currencies"
+
+    def test_currency_list_error_status(self) -> None:
+        provider = provider_with(lambda request: httpx.Response(503))
+
+        with pytest.raises(ProviderError, match="HTTP 503"):
+            go(provider.list_currencies())
+
+    def test_currency_list_must_be_an_array(self) -> None:
+        provider = provider_with(lambda request: httpx.Response(200, json={"currencies": []}))
+
+        with pytest.raises(ProviderError, match="不是数组"):
+            go(provider.list_currencies())
+
 
 class FakeProvider:
     """记录调用与在途数量。``omit`` 里的货币不返回，``quotes`` 非空时直接返回它。"""
@@ -150,8 +183,16 @@ class FakeProvider:
         self.omit = omit
         self.preset = quotes
         self.error: Exception | None = None
+        self.currencies: list[str] | Exception = ["JPY", "USD", "CNY"]
+        self.currency_calls = 0
         self.active = 0
         self.peak = 0
+
+    async def list_currencies(self) -> list[str]:
+        self.currency_calls += 1
+        if isinstance(self.currencies, Exception):
+            raise self.currencies
+        return list(self.currencies)
 
     async def fetch_rates(self, base: str, quotes: Sequence[str]) -> list[Quote]:
         self.calls.append((base, tuple(quotes)))
@@ -463,6 +504,70 @@ class TestReplaceableProvider:
 
         assert (first.calls, other.calls) == ([("CNY", ("USD",))], [("CNY", ("USD",))])
         assert (first.name, second.provider) == ("fake", "other")
+
+
+class TestSupportedCurrencies:
+    def test_the_list_is_cached_and_sorted(self) -> None:
+        provider = FakeProvider()
+        provider.currencies = ["usd", "JPY"]
+        service = service_with(provider)
+
+        first, second = go(service.supported_currencies()), go(service.supported_currencies())
+
+        assert first == second == ["JPY", "USD"]
+        assert provider.currency_calls == 1
+
+    def test_the_list_expires_with_the_cache_ttl(self) -> None:
+        clock = Clock()
+        provider = FakeProvider()
+        service = service_with(provider, clock)
+
+        go(service.supported_currencies())
+        clock.now += timedelta(hours=6, seconds=1)
+        provider.currencies = ["EUR"]
+        later = go(service.supported_currencies())
+
+        assert later == ["EUR"]
+        assert provider.currency_calls == 2
+
+    def test_refresh_bypasses_the_cache(self) -> None:
+        provider = FakeProvider()
+        service = service_with(provider)
+
+        go(service.supported_currencies())
+        provider.currencies = ["EUR"]
+        later = go(service.supported_currencies(refresh=True))
+
+        assert later == ["EUR"]
+        assert provider.currency_calls == 2
+
+    def test_an_unavailable_provider_gives_no_list_and_is_not_cached(self) -> None:
+        provider = FakeProvider()
+        provider.currencies = ProviderError("down")
+        service = service_with(provider)
+
+        assert go(service.supported_currencies()) is None  # 拿不到就没有清单
+        provider.currencies = ["USD"]
+        assert go(service.supported_currencies()) == ["USD"]  # 失败没有进缓存
+        assert provider.currency_calls == 2
+
+    def test_unexpected_provider_exception_is_contained(self) -> None:
+        provider = FakeProvider()
+        provider.currencies = RuntimeError("boom")
+
+        assert go(service_with(provider).supported_currencies()) is None
+
+    def test_concurrent_calls_share_one_request(self) -> None:
+        provider = FakeProvider(hold=0.02)
+        service = service_with(provider)
+
+        async def scenario() -> list[list[str] | None]:
+            return await asyncio.gather(*(service.supported_currencies() for _ in range(4)))
+
+        results = go(scenario())
+
+        assert all(result == ["CNY", "JPY", "USD"] for result in results)
+        assert provider.currency_calls == 1
 
 
 def test_bad_currency_codes_are_rejected() -> None:

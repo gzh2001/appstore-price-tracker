@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from appstore_tracker.domain import PriceStatus
 from appstore_tracker.exchange import Rate, RateBatch
@@ -169,6 +169,22 @@ class ComparisonRepository:
                 .order_by(ComparisonVersion.created_at.desc(), ComparisonVersion.id)
             )
             return list((await session.scalars(statement)).all())
+
+    async def count_by_task(self, task_ids: Sequence[str]) -> dict[str, int]:
+        """一组任务各自的比价版本数：任务标识 → 个数。没有版本的任务不出现在结果里。"""
+        counted: dict[str, int] = {}
+        wanted = list(dict.fromkeys(task_ids))
+        for start in range(0, len(wanted), 500):
+            async with self._database.session() as session:
+                rows = (
+                    await session.execute(
+                        select(ComparisonVersion.task_id, func.count())
+                        .where(ComparisonVersion.task_id.in_(wanted[start : start + 500]))
+                        .group_by(ComparisonVersion.task_id)
+                    )
+                ).all()
+            counted.update((task_id, count) for task_id, count in rows)
+        return counted
 
     async def items(self, version_id: str) -> list[ComparisonItem]:
         """一个版本的比价条目。``product_id`` 为空的是未匹配清单。"""

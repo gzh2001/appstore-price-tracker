@@ -5,9 +5,11 @@
 """
 
 from logging.config import fileConfig
+from pathlib import Path
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import make_url
 
 from appstore_tracker.models import Base
 
@@ -23,6 +25,16 @@ def database_url() -> str:
     """数据库地址：命令行的 `-x database=…` 优先，其次是 alembic.ini。"""
     override = context.get_x_argument(as_dictionary=True).get("database")
     return override or config.get_main_option("sqlalchemy.url")
+
+
+def create_parent_directory(url: str) -> None:
+    """文件库的上级目录不存在就先建好。全新检出里没有 ``data/``，SQLite 不会替我们建目录。"""
+    parsed = make_url(url)
+    if parsed.get_backend_name() != "sqlite":
+        return
+    path = parsed.database
+    if path and path != ":memory:":
+        Path(path).resolve().parent.mkdir(parents=True, exist_ok=True)
 
 
 def run_migrations_offline() -> None:
@@ -41,6 +53,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     section = dict(config.get_section(config.config_ini_section, {}))
     section["sqlalchemy.url"] = database_url()
+    create_parent_directory(section["sqlalchemy.url"])
     connectable = engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(

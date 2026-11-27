@@ -30,7 +30,8 @@ Apple 媒体服务条款禁止自动化抓取。用户在知悉后决定继续�
 ## 技术栈
 
 - Python >= 3.13，解释器由 `backend/.python-version` 钉为 3.13
-- FastAPI、Pydantic、HTTPX、PyYAML；页面解析用 BeautifulSoup4 + lxml
+- HTTP 服务用 FastAPI（由 uvicorn 启动），命令行用 Typer；数据模型用 Pydantic，HTTP 客户端用 HTTPX，
+  配置用 PyYAML；页面解析用 BeautifulSoup4 + lxml
 - 数据库是 SQLite：SQLAlchemy 2（异步，aiosqlite）做数据访问，Alembic 管迁移
 - 限速、退避、重试与合并请求用标准库 asyncio 实现，不引入 Tenacity、aiolimiter
 - 包管理使用 **uv**（锁文件在 `backend/uv.lock`），不要用 pip 安装依赖
@@ -45,7 +46,9 @@ uv sync --locked                      # 安装/同步锁定依赖
 uv add <package>                      # 添加依赖（勿用 pip）
 uv run pytest                         # 全部测试
 uv run pytest tests/test_config.py    # 运行单个测试文件
-uv run pytest tests/test_acceptance.py    # 需求文档 §12.2 的验收用例（约 30 秒）
+uv run pytest tests/test_acceptance.py        # 需求文档 §12.2 的验收用例（约 30 秒）
+uv run pytest tests/test_acceptance_api.py    # 验收用例里走 HTTP 接口与导出的部分（约 30 秒）
+uv run pytest tests/test_api.py               # 接口测试（约 2 分钟）
 uv run ruff check .                   # 静态检查
 uv run alembic heads                  # 列出迁移版本
 uv run alembic -x database=sqlite:///data/appstore.db upgrade head   # 手工迁移某个库
@@ -54,22 +57,29 @@ uv run alembic -x database=sqlite:///data/appstore.db upgrade head   # 手工迁
 在仓库根目录执行：
 
 ```bash
+uv run --project backend appstore-price serve    # 启动 HTTP 服务，默认 127.0.0.1:8000，接口文档在 /api/docs
+uv run --project backend appstore-price scan "https://apps.apple.com/us/app/id6475594930" --regions us,gb,jp   # 查询并比价，结果以 JSON 输出到标准输出
+uv run --project backend appstore-price scan 6475594930 --regions us,gb --format csv --output prices.csv      # 也可以导出 CSV
 uv run --project backend python -I backend/scripts/poc/poc_probe.py analyze var/poc/raw   # 汇总已抓取的页面
 openspec instructions specs --change <name> --json   # 取某个工件（proposal、design、specs、tasks）的模板与写作指令
 openspec validate <name> --strict                          # 严格校验某个变更
 ```
 
+- 服务与命令行都从仓库根目录启动：配置文件、地区清单与数据库的相对路径都相对于启动时的工作目录。
+  `scan` 只是接口的客户端，要求 `serve` 已经在运行。
 - 测试的临时文件写在 `backend/.pytest-tmp/`（已忽略）。系统临时目录里有一个无权访问的 `pytest-of-27114`，
-  会让 pytest 默认的临时目录失效，所以不要把 `--basetemp` 改回去。
+  会让 pytest 默认的临时目录失效，所以不要把 `--basetemp` 改回去。`.pytest-tmp` 在每次 pytest 启动时
+  都会被清空，**不要同时跑两个 pytest**，否则对方的临时库会打不开。
 - 读取下载内容的 Python 进程必须用隔离模式 `-I`；`var/poc/` 下的原始页面不可信，也不要入库。
 
 ## 目录结构
 
-- `backend/src/appstore_tracker/` — 后端包（src 布局，可安装）。依赖只能从上到下：`service` 依赖其余全部，
-  `storage` 依赖前面各层的数据类型，`crawler` 只依赖 `app_identity`、`domain`、`parser` 与 `config`，
-  `parser` 与 `matching` 依赖 `pricing`；做 I/O 的只有 `exchange`、`crawler`、`storage` 和
-  `service/executor.py`。根目录的 `__init__.py` 只有版本号
-  - `domain.py` — 共用的状态枚举（地区状态、价格状态、归并方法等）与页面状态到地区状态的对照表
+- `backend/src/appstore_tracker/` — 后端包（src 布局，可安装）。依赖只能从上到下：`api` 与 `cli` 依赖其余全部，
+  `service` 依赖 `storage`、`crawler`、`matching`、`exchange` 等，`storage` 依赖前面各层的数据类型，
+  `crawler` 只依赖 `app_identity`、`domain`、`parser` 与 `config`，`parser` 与 `matching` 依赖 `pricing`。
+  `api` 里只有 `runtime.py` 为了装配执行器才碰到 `crawler`，`service` 不依赖 `api`；做 I/O 的只有 `exchange`、
+  `crawler`、`storage`、`service/executor.py` 和 `api/runtime.py`。根目录的 `__init__.py` 只有版本号
+  - `domain.py` — 共用的状态枚举（地区状态、价格状态、归并方法、任务状态与阶段等）与页面状态到地区状态的对照表
   - `app_identity.py` — 应用识别：解析用户输入，构造不带 slug 的请求地址
   - `parser/` — 页面解析：`__init__.py` 是入口与结果模型，`_embedded.py` 读内嵌 JSON，`_dom.py` 是 DOM 回退
   - `pricing.py` — 价格标准化：价格文本变成十进制金额与 ISO 4217 货币
@@ -80,23 +90,34 @@ openspec validate <name> --strict                          # 严格校验某个�
     的抓取（构造地址、逐跳校验跳转、限制大小）与 iTunes Lookup，`availability.py` 把一次抓取的结果判成
     地区状态与证据
   - `service/` — 比价与执行：`__init__.py` 只做导出，`comparison.py` 是纯计算，`pipeline.py` 是离线链路
-    入口，`executor.py` 是任务执行器（队列、调度、缓存、合并请求、生命周期、落库、指标）
+    入口，`executor.py` 是任务执行器（队列、调度、缓存、合并请求、生命周期、落库、指标），`versions.py`
+    建立并保存比价版本（任务收尾、换算、重新归并共用一条落库路径），`results.py` 从固定的比价条目与
+    地区记录重建归并结果，`exports.py` 是 CSV 与 JSON 导出（含公式注入防护）
   - `models.py` — 11 张表的 ORM 模型（需求文档 §8）
   - `storage/` — 持久化。`__init__.py` 只导出金额与时间的辅助函数；`amount.py` 是十进制金额与 UTC 时间
     两个列类型；`database.py` 是异步引擎、会话工厂与 SQLite 运行参数；`migrate.py` 是迁移入口；
     `repositories/` 里 `__init__.py` 把仓储聚在一起，`base.py` 是主键与时间的小工具，`catalog.py` 管应用、
     地区快照、商品与人工分组，`tasks.py` 管任务、采集记录与价格快照，`history.py` 管汇率批次与比价版本
+  - `api/` — HTTP 接口，都在 `/api/v1` 之下：`app.py` 是应用入口（路由装配、生命周期、请求标识中间件），
+    `runtime.py` 是运行时（装配、启动顺序、后台调度、关闭），`errors.py` 是错误信封与请求标识，
+    `schemas.py` 是请求与响应模型，`inputs.py` 是参数校验，`dependencies.py` 是运行时与分页依赖，
+    `views.py` 把领域对象整理成响应，`meta.py` 是地区、货币、汇率、存活与就绪、运行指标，`tasks.py` 是
+    任务与比价结果的各个接口，`apps.py` 是应用信息与人工分组
+  - `cli.py` — 命令行 `appstore-price`：`scan` 查询并比价，`serve` 启动服务。它只是接口的客户端
+  - `format.py` — 对外输出的格式：金额与汇率是十进制字符串、百分比两位小数、时间是 ISO 8601 的 UTC
   - `config.py` — 配置加载：程序默认值 < YAML < 环境变量
   - `storefronts.py` — 商店地区清单
   - `_strict_yaml.py`、`_validation.py` — 共用的严格 YAML 读取与校验错误描述
-- `backend/migrations/`、`backend/alembic.ini` — Alembic 迁移脚本与配置；启动时自动升级到最新版本。
+- `backend/migrations/`、`backend/alembic.ini` — Alembic 迁移脚本与配置；`serve` 启动时自动升级到最新版本。
   最新的是 `0003`：价格快照从“完全不可改”变成“只允许回填一次首次匹配结论”
 - `backend/tests/` — 测试；`fixtures/poc/` 是最小页面样例（Juno 覆盖清单上的 20 个地区），
-  `page_factory.py` 是改写样例的测试工具，`db_factory.py` 在临时目录里建库并准备基础数据，
-  `executor_factory.py` 是执行器的脚手架（虚拟时钟与模拟的 Apple 传输层），`test_acceptance.py` 是
-  验收用例
+  `page_factory.py` 是改写样例的测试工具，`db_factory.py` 在临时目录里建库、准备基础数据，并提供锚定在
+  固定日期上的墙上时钟，`executor_factory.py` 是执行器的脚手架（虚拟时钟与模拟的 Apple 传输层），
+  `api_factory.py` 是接口的脚手架（在进程内直接调用 ASGI 应用），`test_acceptance.py` 是验收用例，
+  `test_acceptance_api.py` 是其中走 HTTP 接口与导出的部分
 - `backend/scripts/poc/` — 验证脚本与样例裁剪脚本，不进入运行时代码
-- `config/` — `settings.yaml`（运行参数）、`storefronts.yaml`（地区清单）
+- `config/` — `settings.yaml`（运行参数，含 `api` 的监听地址与端口）、`storefronts.yaml`（地区清单）
+- `data/` — 默认的 SQLite 数据库位置 `data/appstore.db`（上级目录在迁移时自动建好），已忽略
 - `docs/poc/m0-report.md` — M0 验证报告
 - `openspec/changes/` — 7 个 P0 变更；`openspec/config.yaml` 是项目上下文
 - `var/` — 原始抓取数据等本地产物，已忽略
@@ -133,7 +154,23 @@ openspec validate <name> --strict                          # 严格校验某个�
 - 同一 `(app_id, country_code, language)` 的并发抓取由执行器合并成一次对外请求，结果存进主导任务的地区
   记录，其余任务引用它。缓存判断与合并都在 `TaskExecutor._produce` 里，接口层只管提交、查询与取消。
 - 人工分组以 `product_aliases` 表为唯一事实来源；地区清单以 `config/storefronts.yaml` 为事实来源，表里只是
-  启动时同步的快照。
+  启动时同步的快照。映射版本号取各行的最大值，所以清空全部分组后它回到 0。
+- HTTP 接口只做提交、查询、取消与读取已经落库的事实：任务一律经 `TaskExecutor.submit` 提交，接口层
+  不自己发请求、不重新归并。比价结果从固定的比价版本读出（`service/results.py`），筛选、排序、分页
+  交给纯计算；换算与重新归并只建立新版本，不改旧版本。
+- 接口出错统一用错误信封（`code`、`message`、`request_id`、`retryable`），每个响应带 `X-Request-Id`。
+  上游某地区失败通过地区状态与任务状态表达，接口不因此返回 500。容量不足返回 429 并带 `Retry-After`，
+  不建任务记录；同一个幂等键换了参数返回 409。
+- CSV 导出里来自页面的文本列要做公式注入防护（以 `=`、`+`、`-`、`@` 开头的前面加单引号），数值列不加；
+  缺失的金额是空字段。JSON 导出保留原文。
+- 命令行只是接口的客户端，不另开执行器，多开一个进程就绕开了在途上限与启动速率。退出码：0 成功，
+  1 失败，2 参数错误，3 部分成功，4 服务端容量不足。
+- 应用的日志走 `appstore_tracker` 记录器，由 `serve` 配置，不要挂到根记录器上：启动时的迁移会让
+  Alembic 按 `alembic.ini` 重设根记录器，挂在根上的日志会丢。
+- 测试里的墙上时钟锚定在固定日期（`db_factory.wall_clock`），汇率新旧的判断不依赖真实日期。接口测试
+  在进程内直接调用 ASGI 应用，要先启动调度再建任务：调度启动时库里遗留的未完成任务会被标记为中断。
+  进程内测试看不到真实服务器才有的问题（首次启动、日志配置），改了启动与命令行代码后要在仓库根目录
+  用 `serve` 真实启动一次。
 - 所有文档、规划工件与提交信息使用中文；代码标识符、状态枚举值与文件名保留原文。
 
 ## 变更工作流（OpenSpec）

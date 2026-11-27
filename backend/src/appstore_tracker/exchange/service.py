@@ -50,12 +50,45 @@ class ExchangeService:
         self._clock = clock
         self._cache: dict[_Key, RateBatch] = {}
         self._in_flight: dict[_Key, asyncio.Future[RateBatch]] = {}
+        self._currencies: tuple[datetime, list[str]] | None = None
+        self._currencies_loading: asyncio.Future[list[str] | None] | None = None
 
-    async def get_rates(self, base_currency: str, currencies: Iterable[str]) -> RateBatch:
+    async def supported_currencies(self, *, refresh: bool = False) -> list[str] | None:
+        """提供方支持的目标货币（法币），代码大写、升序。
+
+        带缓存，有效期与汇率相同；相同的并发请求合并成一次。提供方不可用时返回
+        ``None``，失败不进缓存，下一次调用会再试。
+        """
+        cached = self._currencies
+        if cached is not None and not refresh and self._clock() - cached[0] <= self._cache_ttl:
+            return cached[1]
+        future = self._currencies_loading
+        if future is None:
+            future = asyncio.get_running_loop().create_future()
+            self._currencies_loading = future
+            asyncio.create_task(self._load_currencies(future))
+        return await future
+
+    async def _load_currencies(self, future: asyncio.Future[list[str] | None]) -> None:
+        try:
+            async with self._gate:
+                codes = await self._provider.list_currencies()
+        except Exception:  # 提供方的任何异常都不该让调用方失败；拿不到就没有清单
+            future.set_result(None)
+        else:
+            clean = sorted({code.strip().upper() for code in codes})
+            self._currencies = (self._clock(), clean)
+            future.set_result(clean)
+        finally:
+            self._currencies_loading = None
+
+    async def get_rates(
+        self, base_currency: str, currencies: Iterable[str], *, refresh: bool = False
+    ) -> RateBatch:
         """取得把若干本地货币折算成 ``base_currency`` 所需的汇率批次。
 
         与基准货币相同的货币不请求汇率。批次不可变，缓存命中时与上次是同一个对象，
-        所以获取时间不会被改写。
+        所以获取时间不会被改写。``refresh`` 为真时不读缓存，重新向提供方获取。
         """
         base = _currency_code(base_currency)
         quotes = tuple(sorted({_currency_code(code) for code in currencies} - {base}))
@@ -63,9 +96,10 @@ class ExchangeService:
             return RateBatch(self._provider.name, base, self._clock())
         key = (self._provider.name, base, quotes)
 
-        cached = self._cache.get(key)
-        if cached is not None and self._clock() - cached.fetched_at <= self._cache_ttl:
-            return cached
+        if not refresh:
+            cached = self._cache.get(key)
+            if cached is not None and self._clock() - cached.fetched_at <= self._cache_ttl:
+                return cached
         future = self._in_flight.get(key)
         if future is None:
             loop = asyncio.get_running_loop()

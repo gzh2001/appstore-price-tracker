@@ -54,6 +54,12 @@ def test_empty_database_gets_every_table(tmp_path: Path) -> None:
             assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,)
 
 
+def test_a_missing_data_directory_is_created_on_the_way(tmp_path: Path) -> None:
+    upgrade_database(database_url(tmp_path / "data"))  # 全新检出里没有 data/ 目录
+
+    assert (tmp_path / "data" / "test.db").is_file()
+
+
 def test_upgrade_on_a_database_with_existing_data(tmp_path: Path) -> None:
     url = database_url(tmp_path)
     upgrade_database(url, "0001_initial")  # 库停在旧版本

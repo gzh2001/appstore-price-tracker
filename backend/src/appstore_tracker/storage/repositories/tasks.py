@@ -82,6 +82,16 @@ class TaskRepository:
             await session.flush()
             return task
 
+    async def count(self, *, app_id: str | None = None, status: str | None = None) -> int:
+        """任务的个数，筛选条件与 ``list`` 相同。"""
+        async with self._database.session() as session:
+            statement = select(func.count()).select_from(CrawlTask)
+            if app_id is not None:
+                statement = statement.where(CrawlTask.app_id == app_id)
+            if status is not None:
+                statement = statement.where(CrawlTask.status == status)
+            return await session.scalar(statement)
+
     async def transition(
         self, task_id: str, status: str, *, expected: Sequence[str], **changes: Any
     ) -> str | None:
@@ -268,6 +278,23 @@ class ResultRepository:
             )
             return await session.scalar(statement)
 
+    async def count_by_task(self, task_ids: Sequence[str]) -> dict[str, dict[str, int]]:
+        """一组任务各自的地区状态计数：任务标识 → 状态 → 个数。没有地区记录的任务不出现在结果里。"""
+        counted: dict[str, dict[str, int]] = {}
+        wanted = list(dict.fromkeys(task_ids))
+        for start in range(0, len(wanted), 500):
+            async with self._database.session() as session:
+                rows = (
+                    await session.execute(
+                        select(CrawlResult.task_id, CrawlResult.status, func.count())
+                        .where(CrawlResult.task_id.in_(wanted[start : start + 500]))
+                        .group_by(CrawlResult.task_id, CrawlResult.status)
+                    )
+                ).all()
+            for task_id, status, count in rows:
+                counted.setdefault(task_id, {})[status] = count
+        return counted
+
     async def regions_with_pages(self, app_id: str, *, statuses: Sequence[str]) -> list[str]:
         """这个应用在 ``statuses`` 里有采集记录的地区，按最近一次采集从新到旧。"""
         async with self._database.session() as session:
@@ -377,6 +404,23 @@ class SnapshotRepository:
             for snapshot in (await session.scalars(statement)).all():
                 grouped.setdefault(snapshot.crawl_result_id, []).append(snapshot)
             return grouped
+
+    async def by_ids(self, snapshot_ids: Sequence[str]) -> dict[str, PriceSnapshot]:
+        """按标识读回一批价格快照，键是快照标识。"""
+        wanted = list(dict.fromkeys(snapshot_ids))
+        found: dict[str, PriceSnapshot] = {}
+        # SQLite 对一条语句里的参数个数有上限，分批读取
+        for start in range(0, len(wanted), 500):
+            async with self._database.session() as session:
+                rows = (
+                    await session.scalars(
+                        select(PriceSnapshot).where(
+                            PriceSnapshot.id.in_(wanted[start : start + 500])
+                        )
+                    )
+                ).all()
+                found.update((row.id, row) for row in rows)
+        return found
 
     async def count(self) -> int:
         async with self._database.session() as session:

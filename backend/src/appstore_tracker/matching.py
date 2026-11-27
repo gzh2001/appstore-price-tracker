@@ -264,7 +264,7 @@ class Candidate:
 
     product_key: str
     display_name: str
-    similarity: float
+    similarity: float | None = None  # 从固定的比价条目里读回时不知道相似度
 
 
 @dataclass(frozen=True)

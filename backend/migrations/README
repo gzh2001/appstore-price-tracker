@@ -5,7 +5,7 @@
 - 应用启动时会自动把库升级到最新版本，入口是 `appstore_tracker.storage.migrate.upgrade_database`，
   它读取配置里的 `storage.database`。
 - 迁移用 Python 自带的同步 `sqlite` 驱动执行，应用运行时用异步引擎，两者指向同一个文件；
-  迁移在引擎启动之前完成。
+  迁移在引擎启动之前完成。文件库的上级目录不存在时会先建好（全新检出里没有 `data/`）。
 - 手工执行（在 `backend/` 下）：`uv run alembic -x database=sqlite:///path/to.db upgrade head`。
   `-x database=` 覆盖配置里的地址；`uv run alembic heads` 列出版本。
 - `alembic.ini` 必须保持纯 ASCII：Alembic 按系统区域编码读它，中文 Windows 上是 GBK，

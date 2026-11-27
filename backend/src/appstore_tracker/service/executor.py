@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import random
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from enum import StrEnum
 from typing import Any, TypeVar
 
 from sqlalchemy import func, select
@@ -27,19 +27,19 @@ from appstore_tracker.crawler.limiter import AppleGate, RealTime, TimeSource, ba
 from appstore_tracker.domain import (
     REGION_IN_PROGRESS_STATUSES,
     REGION_TERMINAL_STATUSES,
-    PriceParseStatus,
     PriceStatus,
     RegionStatus,
+    TaskStage,
+    TaskStatus,
 )
-from appstore_tracker.exchange import ExchangeService, RateBatch
-from appstore_tracker.matching import LocalItem, MatchResult, match_items, normalize_name
+from appstore_tracker.exchange import ExchangeService
 from appstore_tracker.models import CrawlResult, CrawlTask
 from appstore_tracker.parser import PARSER_VERSION
-from appstore_tracker.pricing import Price, parse_price
-from appstore_tracker.service.comparison import ProductComparison, RegionSnapshot, compare_app
-from appstore_tracker.storage.repositories import Repositories, SnapshotData, origin_id
+from appstore_tracker.pricing import parse_price
+from appstore_tracker.service.comparison import ProductComparison
+from appstore_tracker.service.versions import publish
+from appstore_tracker.storage.repositories import Repositories, SnapshotData
 from appstore_tracker.storage.repositories.base import new_id, utcnow
-from appstore_tracker.storage.repositories.history import ItemData
 from appstore_tracker.storefronts import (
     DisabledStorefrontError,
     StorefrontCatalog,
@@ -62,26 +62,6 @@ REGION_LIMIT_EXCEEDED = "REGION_LIMIT_EXCEEDED"
 REGION_CAPACITY_EXCEEDED = "REGION_CAPACITY_EXCEEDED"
 
 IN_PROGRESS_VALUES = [status.value for status in REGION_IN_PROGRESS_STATUSES]
-
-
-class TaskStatus(StrEnum):
-    """查询任务的状态（需求文档 §5.8）。"""
-
-    QUEUED = "QUEUED"
-    RUNNING = "RUNNING"
-    SUCCEEDED = "SUCCEEDED"
-    PARTIAL_SUCCESS = "PARTIAL_SUCCESS"
-    FAILED = "FAILED"
-    CANCELLED = "CANCELLED"
-    INTERRUPTED = "INTERRUPTED"
-
-
-class TaskStage(StrEnum):
-    """任务运行中的阶段。"""
-
-    FETCHING = "FETCHING"
-    MATCHING = "MATCHING"
-    CONVERTING = "CONVERTING"
 
 
 DETERMINABLE_STATUSES = frozenset(
@@ -490,6 +470,18 @@ class TaskExecutor:
             else:
                 counts["completed"] += 1
         return counts
+
+    def queue_position(self, task_id: str) -> int | None:
+        """还在队列里时返回它前面还有的任务数加一；不在队列里（运行中或已结束）为 ``None``。"""
+        try:
+            return self._queue.index(task_id) + 1
+        except ValueError:
+            return None
+
+    def cooldown_seconds(self) -> int | None:
+        """上游冷却的剩余时间（向上取整的秒数）；没有冷却时为 ``None``。"""
+        remaining = self._gate.cooldown_remaining()
+        return math.ceil(remaining) if remaining > 0 else None
 
     def metrics(self) -> dict[str, float | int]:
         return {
@@ -1024,116 +1016,24 @@ class TaskExecutor:
             finished_at=self._wall(),
         )
 
-    async def _gather(
-        self, results: Sequence[CrawlResult]
-    ) -> tuple[list[LocalItem], dict[tuple[str, str, str], str]]:
-        """把任务抓到的快照收集成待归并的条目，并记下每条快照的标识。"""
-        region_of = {
-            origin_id(result): result.country_code
-            for result in results
-            if RegionStatus(result.status) in PAGE_STATUSES
-        }
-        grouped = await self._repo.snapshots.for_results(list(region_of))
-        items: list[LocalItem] = []
-        snapshot_for: dict[tuple[str, str, str], str] = {}
-        for origin, snapshots in grouped.items():
-            region = region_of[origin]
-            for snapshot in snapshots:
-                price = Price(
-                    snapshot.raw_price,
-                    snapshot.amount,
-                    snapshot.currency,
-                    PriceParseStatus(snapshot.parse_status),
-                    (),
-                )
-                items.append(
-                    LocalItem(region, snapshot.local_name, price, snapshot.apple_product_id)
-                )
-                snapshot_for.setdefault(
-                    (region, snapshot.raw_price, normalize_name(snapshot.local_name)), snapshot.id
-                )
-        return items, snapshot_for
-
-    def _calculate(
-        self, match: MatchResult, results: Sequence[CrawlResult], rates: RateBatch
-    ) -> list[ProductComparison]:
-        snapshots_by_region = {
-            result.country_code: RegionSnapshot(
-                result.country_code,
-                RegionStatus(result.status),
-                result.source_url,
-                result.fetched_at,
-            )
-            for result in results
-        }
-        return compare_app(match.products, match.unmatched, snapshots_by_region, rates)
-
     async def _compare(
         self, run: _TaskRun, results: Sequence[CrawlResult]
     ) -> list[ProductComparison]:
         """用任务抓到的快照做匹配与比价，并把结果落库。"""
-        app_id, target = run.task.app_id, run.task.target_currency
-        items, snapshot_for = await self._gather(results)
-        if not items:
-            return []
+        app_id = run.task.app_id
         groups = await self._repo.products.load_group_set(app_id)
-        match = match_items(items, groups)
-        currencies = {item.price.currency for item in items if item.price.currency}
-        rates = await self._exchange.get_rates(target, currencies)
-        products = self._calculate(match, results, rates)
 
-        conclusions: dict[str, tuple[str | None, str | None]] = {}
-        product_ids: dict[str, str] = {}
-        item_snapshot: dict[tuple[str, str], str] = {}
-        for product in match.products:
-            key = product.product_key
-            apple_id = key[len("apple:") :] if key.startswith("apple:") else None
-            row = await self._repo.products.upsert(
-                app_id, key, canonical_name=product.display_name, apple_product_id=apple_id
-            )
-            product_ids[key] = row.id
-            for item in product.items:
-                snapshot_id = snapshot_for.get(
-                    (item.region, item.price.raw_text, item.normalized_name)
-                )
-                if snapshot_id:
-                    conclusions[snapshot_id] = (row.id, None)
-                    item_snapshot.setdefault((key, item.region), snapshot_id)
-        for entry in match.unmatched:
-            leftover = entry.item
-            snapshot_id = snapshot_for.get(
-                (leftover.region, leftover.price.raw_text, leftover.normalized_name)
-            )
-            if snapshot_id:
-                conclusions[snapshot_id] = (None, entry.reason)
-        await self._repo.snapshots.record_first_match(conclusions)
+        async def stage(name: str) -> None:
+            await self._repo.tasks.update(run.task.id, stage=name)
 
-        await self._repo.tasks.update(run.task.id, stage=TaskStage.CONVERTING.value)
-        fx_id = await self._repo.fx.save(rates)
-        data: list[ItemData] = []
-        for product in products:
-            # 没有快照的地区（不可用、未展示、还在等待）由采集记录派生，不在这里落库
-            for entry in product.entries:
-                snapshot_id = item_snapshot.get((product.product_key, entry.region))
-                if snapshot_id is not None:
-                    item = ItemData.from_entry(snapshot_id, entry)
-                    data.append(replace(item, product_id=product_ids[product.product_key]))
-        for entry in match.unmatched:
-            leftover = entry.item
-            snapshot_id = snapshot_for.get(
-                (leftover.region, leftover.price.raw_text, leftover.normalized_name)
-            )
-            if snapshot_id:
-                hints = tuple(candidate.display_name for candidate in entry.candidates)
-                data.append(
-                    ItemData(snapshot_id, PriceStatus.UNMATCHED.value, notes=(entry.reason, *hints))
-                )
-        await self._repo.comparisons.save(
-            run.task.id,
-            data,
-            fx_batch_id=fx_id,
-            mapping_version=groups.version,
-            target_currency=target,
-            provisional=False,
+        _, products = await publish(
+            self._repo,
+            self._exchange,
+            app_id=app_id,
+            task_id=run.task.id,
+            results=results,
+            groups=groups,
+            target_currency=run.task.target_currency,
+            on_stage=stage,
         )
         return products

@@ -13,6 +13,7 @@ dependencies = [
     "pydantic>=2",
     "pyyaml>=6",
     "sqlalchemy[asyncio]>=2.1.9",
+    "typer>=0.29.2",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -21,6 +22,9 @@ dev = [
     "pytest>=9",
     "ruff>=0.9",
 ]
+
+[project.scripts]
+appstore-price = "appstore_tracker.cli:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -43,3 +47,7 @@ extend-exclude = ["var", ".pytest-tmp"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer 用函数调用来声明命令行参数的元信息，它们只读取字面量，没有副作用
+extend-immutable-calls = ["typer.Option", "typer.Argument"]

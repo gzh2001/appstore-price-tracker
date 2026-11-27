@@ -27,9 +27,10 @@ CLI 只做 API 客户端模式，不提供独立运行模式。需求文档 §9 
 
 ## Impact
 
-- 负责 `backend/src/appstore_tracker/api/`、`cli.py` 和应用入口；新增依赖 Typer、Rich；在 `backend/pyproject.toml` 注册 `appstore-price` 命令。
+- 负责 `backend/src/appstore_tracker/api/`、`cli.py` 和应用入口；新增依赖 Typer（进度用一行文本写到标准错误，不需要 Rich）；在 `backend/pyproject.toml` 注册 `appstore-price` 命令（`scan` 与 `serve`）。
 - 前置变更为 [add-crawl-task-executor](../add-crawl-task-executor/proposal.md)，须先归档。
 - 验收对应 AC-02、03、15、18、19、23、26、35 的 API 与 CSV 部分，AC-24 中人工分组修改的部分，以及 NFR-02。
-- 待定（需求文档缺口，需在写 design.md 前确认）：
-  - FR-17 要求管理员可查看运行指标，但 §7.2 没有对应接口。
-  - §5.10 要求提供“重新检查不可用地区”操作，§7.2 只有 `/retry`，而 `/retry` 按定义排除不可用地区。
+- 需求文档缺口（已在设计里定下处理办法）：
+  - FR-17 要求管理员可查看运行指标，但 §7.2 没有对应接口 → 新增 `GET /api/v1/metrics`。
+  - §5.10 要求提供“重新检查不可用地区”操作，§7.2 只有 `/retry` → 新增 `POST /api/v1/tasks/{task_id}/recheck`。
+  - AC-24 要求“重算与修改生成独立版本”，但没有不重新抓取的重新归并入口 → 新增 `POST /api/v1/tasks/{task_id}/recompare`。

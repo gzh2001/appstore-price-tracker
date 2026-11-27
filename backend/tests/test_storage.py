@@ -9,11 +9,13 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from appstore_tracker.config import Settings
 from appstore_tracker.domain import REGION_TERMINAL_STATUSES
 from appstore_tracker.exchange import Rate, RateBatch
 from appstore_tracker.models import ExchangeRate, FxBatch
 from appstore_tracker.storage import decimal_text, sorted_by_amount
 from appstore_tracker.storage.amount import Amount
+from appstore_tracker.storage.database import Database, resolve_url
 from appstore_tracker.storage.repositories import ItemData, Repositories, SnapshotData
 from db_factory import APP, NOW, PARSER_VERSION, TODAY, URL, catalog, go, seed
 
@@ -95,6 +97,45 @@ def test_write_transactions_queue_in_the_order_they_arrive(tmp_path) -> None:
         assert order == list(range(12))
 
     go(tmp_path, scenario)
+
+
+class TestDatabaseAddress:
+    """配置里的数据库地址可以是文件路径，也可以是 sqlite 的地址。"""
+
+    def test_a_relative_path_is_resolved_against_the_working_directory(self, tmp_path) -> None:
+        url = resolve_url("data/appstore.db", cwd=tmp_path)
+
+        assert url == f"sqlite+aiosqlite:///{(tmp_path / 'data' / 'appstore.db').as_posix()}"
+
+    def test_an_absolute_path_is_kept(self, tmp_path) -> None:
+        url = resolve_url(str(tmp_path / "appstore.db"))
+
+        assert url.startswith("sqlite+aiosqlite:///") and url.endswith("/appstore.db")
+
+    def test_sqlite_addresses_are_normalised(self, tmp_path) -> None:
+        prefix = "sqlite+aiosqlite:///"
+
+        assert resolve_url("sqlite:///data/x.db", cwd=tmp_path) == (
+            f"{prefix}{(tmp_path / 'data' / 'x.db').as_posix()}"
+        )
+        assert resolve_url("sqlite+aiosqlite:///data/x.db", cwd=tmp_path) == (
+            f"{prefix}{(tmp_path / 'data' / 'x.db').as_posix()}"
+        )
+        windows = resolve_url(f"sqlite:///{tmp_path.as_posix()}/x.db")
+        assert windows == f"{prefix}{(tmp_path / 'x.db').as_posix()}"
+        # 容器里的绝对路径原样保留，不按当前系统解析
+        assert resolve_url("sqlite:////app/data/appstore.db") == (
+            "sqlite+aiosqlite:////app/data/appstore.db"
+        )
+
+    def test_other_schemes_are_rejected(self) -> None:
+        with pytest.raises(ValueError, match="只支持 SQLite"):
+            resolve_url("postgresql://localhost/app")
+
+    def test_settings_build_a_database_from_a_plain_path(self, tmp_path) -> None:
+        database = Database.from_settings(Settings(storage={"database": str(tmp_path / "p.db")}))
+
+        assert database.url == f"sqlite+aiosqlite:///{(tmp_path / 'p.db').as_posix()}"
 
 
 class TestAmount:
